@@ -19,7 +19,7 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 - The tray icon's tooltip says when an update is available, in case Windows holds the pop-up back (for example with Do not disturb on). Tipe also notes in %TEMP%\tipe-tray.log whether Windows accepted the pop-up.
 - After an update, the installer window closes by itself (it stays open only if something went wrong).
 - **Quit Tipe** (was "Quit tray icon") now stops the bubbles too, not just the tray icon. They come back when Tipe starts again, for example when you sign in. (68841b7)
-- After an update, Tipe names the open apps that still use the old version (for example Discord or Steam) and asks you to close and reopen them. When parts of Windows such as File Explorer or Windows Search have it, it asks you to sign out and back in instead. Those apps ignore new settings, such as **Pause Tipe**, until you do. (68841b7)
+- After an update, Tipe names the open apps that still use the old version (for example Discord or Steam) and asks you to close and reopen them. When parts of Windows such as File Explorer or Windows Search have it, it asks you to sign out and back in instead. Those apps ignore new settings, such as **Pause Tipe**, until you do. (68841b7, 1cc24e0)
 
 ## Step 6: Updates when online (2026-12-20)
 
