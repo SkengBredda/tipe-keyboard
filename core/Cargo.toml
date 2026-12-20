@@ -1,0 +1,8 @@
+[package]
+name = "tipe-core"
+description = "Tipe's shared core: English to Japanese word lookup and kana to romaji"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

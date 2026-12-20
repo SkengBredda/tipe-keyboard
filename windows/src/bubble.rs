@@ -1,0 +1,504 @@
+//! The floating bubble: a small always-on-top window that never takes focus, drawn with GDI.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreateSolidBrush,
+    DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, GetDC, GetMonitorInfoW,
+    GetTextExtentPoint32W, InvalidateRect, MonitorFromPoint, ReleaseDC, SelectObject, SetBkMode,
+    SetTextColor, CLEARTYPE_QUALITY, DEFAULT_CHARSET, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX,
+    DT_SINGLELINE, DT_VCENTER, FW_NORMAL, FW_SEMIBOLD, HDC, HFONT, MONITORINFO,
+    MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
+};
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, LoadCursorW,
+    RegisterClassExW, SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow, CS_DROPSHADOW,
+    GWLP_USERDATA, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MA_NOACTIVATE, SWP_NOACTIVATE,
+    SW_HIDE, SW_SHOWNOACTIVATE, WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCDESTROY,
+    WM_PAINT, WM_SETCURSOR, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
+};
+
+use crate::com::dll_instance;
+
+const CLASS: PCWSTR = w!("TipeBubble");
+static CLASS_READY: AtomicBool = AtomicBool::new(false);
+
+// Colours (0x00BBGGRR).
+const BG: COLORREF = COLORREF(0x002C2120);
+const HOVER: COLORREF = COLORREF(0x00503A37);
+const BORDER: COLORREF = COLORREF(0x00604A46);
+const TEXT: COLORREF = COLORREF(0x00FFFFFF);
+const MUTED: COLORREF = COLORREF(0x00BEAAAA);
+const LABEL: COLORREF = COLORREF(0x00FFC878);
+
+/// One clickable line: a writing form of the Japanese.
+#[derive(Clone)]
+pub struct Line {
+    pub label: String,
+    pub insert: String,
+    pub big: bool,
+}
+
+#[derive(Default)]
+struct Content {
+    header: String,
+    lines: Vec<Line>,
+    footer: String,
+    /// Row rectangles in client pixels, matching `lines`.
+    rows: Vec<RECT>,
+    header_rect: RECT,
+    footer_rect: RECT,
+    width: i32,
+    height: i32,
+}
+
+pub struct Bubble {
+    hwnd: Cell<HWND>,
+    content: RefCell<Content>,
+    hover: Cell<Option<usize>>,
+    tracking: Cell<bool>,
+    on_pick: RefCell<Option<Box<dyn Fn(String)>>>,
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().collect()
+}
+
+struct Fonts {
+    header: HFONT,
+    big: HFONT,
+    normal: HFONT,
+    label: HFONT,
+}
+
+impl Fonts {
+    fn new(scale: f32) -> Fonts {
+        let make = |px: f32, weight: i32| unsafe {
+            CreateFontW(
+                -(px * scale).round() as i32,
+                0,
+                0,
+                0,
+                weight,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET.0 as u32,
+                0,
+                0,
+                CLEARTYPE_QUALITY.0 as u32,
+                0,
+                w!("Yu Gothic UI"),
+            )
+        };
+        Fonts {
+            header: make(13.0, FW_SEMIBOLD.0 as i32),
+            big: make(28.0, FW_NORMAL.0 as i32),
+            normal: make(19.0, FW_NORMAL.0 as i32),
+            label: make(11.0, FW_SEMIBOLD.0 as i32),
+        }
+    }
+}
+
+impl Drop for Fonts {
+    fn drop(&mut self) {
+        unsafe {
+            for f in [self.header, self.big, self.normal, self.label] {
+                let _ = DeleteObject(f);
+            }
+        }
+    }
+}
+
+fn measure(dc: HDC, font: HFONT, text: &str) -> SIZE {
+    let mut size = SIZE::default();
+    unsafe {
+        let old = SelectObject(dc, font);
+        let _ = GetTextExtentPoint32W(dc, &wide(text), &mut size);
+        SelectObject(dc, old);
+    }
+    size
+}
+
+impl Bubble {
+    pub fn new() -> Option<Rc<Bubble>> {
+        unsafe {
+            if !CLASS_READY.swap(true, Ordering::SeqCst) {
+                let class = WNDCLASSEXW {
+                    cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+                    style: CS_DROPSHADOW,
+                    lpfnWndProc: Some(wnd_proc),
+                    hInstance: dll_instance(),
+                    hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+                    lpszClassName: CLASS,
+                    ..Default::default()
+                };
+                RegisterClassExW(&class);
+            }
+            let hwnd = CreateWindowExW(
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                CLASS,
+                w!("Tipe"),
+                WS_POPUP,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                dll_instance(),
+                None,
+            )
+            .ok()?;
+            let pref = DWMWCP_ROUND;
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &pref as *const _ as *const core::ffi::c_void,
+                std::mem::size_of_val(&pref) as u32,
+            );
+            let bubble = Rc::new(Bubble {
+                hwnd: Cell::new(hwnd),
+                content: RefCell::new(Content::default()),
+                hover: Cell::new(None),
+                tracking: Cell::new(false),
+                on_pick: RefCell::new(None),
+            });
+            // The window keeps its own reference, released in WM_NCDESTROY.
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::into_raw(bubble.clone()) as _);
+            Some(bubble)
+        }
+    }
+
+    pub fn set_on_pick(&self, f: Box<dyn Fn(String)>) {
+        *self.on_pick.borrow_mut() = Some(f);
+    }
+
+    fn scale(&self) -> f32 {
+        let dpi = unsafe { GetDpiForWindow(self.hwnd.get()) };
+        if dpi == 0 {
+            1.0
+        } else {
+            dpi as f32 / 96.0
+        }
+    }
+
+    /// Shows the bubble just below `anchor` (screen pixels), or near the mouse without one.
+    pub fn show(&self, header: String, lines: Vec<Line>, footer: String, anchor: Option<RECT>) {
+        let hwnd = self.hwnd.get();
+        if hwnd.0.is_null() {
+            return;
+        }
+        let s = self.scale();
+        let px = |v: f32| (v * s).round() as i32;
+        let fonts = Fonts::new(s);
+        let pad = px(12.0);
+        let label_w = px(52.0);
+        let gap = px(4.0);
+        let mut c = Content {
+            header,
+            lines,
+            footer,
+            ..Default::default()
+        };
+        unsafe {
+            let dc = GetDC(None);
+            let hs = measure(dc, fonts.header, &c.header);
+            let mut width = hs.cx;
+            let mut y = pad;
+            c.header_rect = RECT {
+                left: pad,
+                top: y,
+                right: 0,
+                bottom: y + hs.cy,
+            };
+            y += hs.cy + gap;
+            for line in &c.lines {
+                let ts = measure(
+                    dc,
+                    if line.big { fonts.big } else { fonts.normal },
+                    &line.insert,
+                );
+                width = width.max(label_w + ts.cx);
+                let h = ts.cy + px(6.0);
+                c.rows.push(RECT {
+                    left: pad / 2,
+                    top: y,
+                    right: 0,
+                    bottom: y + h,
+                });
+                y += h;
+            }
+            if !c.footer.is_empty() {
+                let fs = measure(dc, fonts.label, &c.footer);
+                width = width.max(fs.cx.min(px(360.0)));
+                y += gap;
+                c.footer_rect = RECT {
+                    left: pad,
+                    top: y,
+                    right: 0,
+                    bottom: y + fs.cy,
+                };
+                y += fs.cy;
+            }
+            ReleaseDC(None, dc);
+            c.width = (width + pad * 2).clamp(px(180.0), px(420.0));
+            c.height = y + pad;
+            c.header_rect.right = c.width - pad;
+            c.footer_rect.right = c.width - pad;
+            for r in &mut c.rows {
+                r.right = c.width - pad / 2;
+            }
+        }
+        let (w, h) = (c.width, c.height);
+        *self.content.borrow_mut() = c;
+        self.hover.set(None);
+
+        let anchor = anchor.unwrap_or_else(|| {
+            let mut p = POINT::default();
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p);
+            }
+            RECT {
+                left: p.x,
+                top: p.y,
+                right: p.x,
+                bottom: p.y + px(16.0),
+            }
+        });
+        let (x, y) = place(anchor, w, h, px(6.0));
+        unsafe {
+            let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = InvalidateRect(hwnd, None, false);
+        }
+    }
+
+    pub fn hide(&self) {
+        let hwnd = self.hwnd.get();
+        if !hwnd.0.is_null() {
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+        }
+    }
+
+    pub fn destroy(&self) {
+        *self.on_pick.borrow_mut() = None;
+        let hwnd = self.hwnd.replace(HWND::default());
+        if !hwnd.0.is_null() {
+            unsafe {
+                let _ = DestroyWindow(hwnd);
+            }
+        }
+    }
+
+    fn row_at(&self, x: i32, y: i32) -> Option<usize> {
+        self.content
+            .borrow()
+            .rows
+            .iter()
+            .position(|r| x >= r.left && x < r.right && y >= r.top && y < r.bottom)
+    }
+
+    fn paint(&self, hwnd: HWND) {
+        let c = self.content.borrow();
+        let s = self.scale();
+        let fonts = Fonts::new(s);
+        let pad = (12.0 * s).round() as i32;
+        let label_w = (52.0 * s).round() as i32;
+        unsafe {
+            let mut ps = PAINTSTRUCT::default();
+            let dc = BeginPaint(hwnd, &mut ps);
+            let mem = CreateCompatibleDC(dc);
+            let bmp = CreateCompatibleBitmap(dc, c.width.max(1), c.height.max(1));
+            let old_bmp = SelectObject(mem, bmp);
+            let full = RECT {
+                left: 0,
+                top: 0,
+                right: c.width,
+                bottom: c.height,
+            };
+            let border = CreateSolidBrush(BORDER);
+            FillRect(mem, &full, border);
+            let bg = CreateSolidBrush(BG);
+            let inner = RECT {
+                left: 1,
+                top: 1,
+                right: c.width - 1,
+                bottom: c.height - 1,
+            };
+            FillRect(mem, &inner, bg);
+            SetBkMode(mem, TRANSPARENT);
+
+            let draw = |text: &str, font: HFONT, color: COLORREF, mut rect: RECT| {
+                let old = SelectObject(mem, font);
+                SetTextColor(mem, color);
+                let mut t = wide(text);
+                DrawTextW(
+                    mem,
+                    &mut t,
+                    &mut rect,
+                    DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS,
+                );
+                SelectObject(mem, old);
+            };
+            draw(&c.header, fonts.header, MUTED, c.header_rect);
+            for (i, (line, row)) in c.lines.iter().zip(&c.rows).enumerate() {
+                if self.hover.get() == Some(i) {
+                    let hb = CreateSolidBrush(HOVER);
+                    FillRect(mem, row, hb);
+                    let _ = DeleteObject(hb);
+                }
+                let label = RECT {
+                    left: pad,
+                    right: pad + label_w,
+                    ..*row
+                };
+                draw(&line.label, fonts.label, LABEL, label);
+                let text = RECT {
+                    left: pad + label_w,
+                    right: row.right,
+                    ..*row
+                };
+                draw(
+                    &line.insert,
+                    if line.big { fonts.big } else { fonts.normal },
+                    TEXT,
+                    text,
+                );
+            }
+            if !c.footer.is_empty() {
+                draw(&c.footer, fonts.label, MUTED, c.footer_rect);
+            }
+            let _ = BitBlt(dc, 0, 0, c.width, c.height, mem, 0, 0, SRCCOPY);
+            SelectObject(mem, old_bmp);
+            let _ = DeleteObject(bmp);
+            let _ = DeleteObject(bg);
+            let _ = DeleteObject(border);
+            let _ = DeleteDC(mem);
+            let _ = EndPaint(hwnd, &ps);
+        }
+    }
+}
+
+/// Below the text if it fits on that monitor, otherwise above it.
+fn place(anchor: RECT, w: i32, h: i32, gap: i32) -> (i32, i32) {
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    let work = unsafe {
+        let mon = MonitorFromPoint(
+            POINT {
+                x: anchor.left,
+                y: anchor.bottom,
+            },
+            MONITOR_DEFAULTTONEAREST,
+        );
+        if GetMonitorInfoW(mon, &mut info).as_bool() {
+            info.rcWork
+        } else {
+            RECT {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1080,
+            }
+        }
+    };
+    let mut x = anchor.left;
+    let mut y = anchor.bottom + gap;
+    if y + h > work.bottom {
+        y = anchor.top - gap - h;
+    }
+    x = x.min(work.right - w).max(work.left);
+    y = y.max(work.top);
+    (x, y)
+}
+
+unsafe extern "system" fn wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const Bubble;
+    if ptr.is_null() {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    if msg == WM_NCDESTROY {
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0 as _);
+        drop(Rc::from_raw(ptr));
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let bubble = &*ptr;
+    let x = (lparam.0 & 0xffff) as i16 as i32;
+    let y = ((lparam.0 >> 16) & 0xffff) as i16 as i32;
+    match msg {
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_PAINT => {
+            bubble.paint(hwnd);
+            LRESULT(0)
+        }
+        WM_SETCURSOR => {
+            if (lparam.0 & 0xffff) as u32 == HTCLIENT && bubble.hover.get().is_some() {
+                SetCursor(LoadCursorW(None, IDC_HAND).unwrap_or_default());
+                return LRESULT(1);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_MOUSEMOVE => {
+            if !bubble.tracking.get() {
+                let mut tme = TRACKMOUSEEVENT {
+                    cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: hwnd,
+                    dwHoverTime: 0,
+                };
+                let _ = TrackMouseEvent(&mut tme);
+                bubble.tracking.set(true);
+            }
+            let row = bubble.row_at(x, y);
+            if row != bubble.hover.get() {
+                bubble.hover.set(row);
+                let _ = InvalidateRect(hwnd, None, false);
+            }
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            bubble.tracking.set(false);
+            bubble.hover.set(None);
+            let _ = InvalidateRect(hwnd, None, false);
+            LRESULT(0)
+        }
+        WM_LBUTTONDOWN => {
+            let pick = bubble.row_at(x, y).and_then(|i| {
+                bubble
+                    .content
+                    .borrow()
+                    .lines
+                    .get(i)
+                    .map(|l| l.insert.clone())
+            });
+            if let Some(text) = pick {
+                if let Some(f) = bubble.on_pick.borrow().as_ref() {
+                    f(text);
+                }
+            }
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}

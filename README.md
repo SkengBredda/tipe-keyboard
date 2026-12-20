@@ -1,35 +1,50 @@
 # Tipe Keyboard
 
-Tipe is a Windows and Linux input method for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese as you go. Click the bubble to put the Japanese into the text box.
+Tipe is a Windows input method for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese for the word you just typed. Click a line in the bubble to swap the English word for that Japanese.
 
-Status: planning. No app code yet.
+Status: milestone 1 (early test build for Windows 11).
 
-## Planned features
+## Try it on Windows 11
 
-- Live Japanese for each word as you type, and for the whole sentence when you pause
-- Kana by default, with kanji (plus readings) or romaji as options, to show and to insert
-- Works offline, and refreshes translations and dictionary updates when online
-- Word suggestions that learn from your own typing, stored only on your device
-- Themes with uploadable background pictures
-- Switches itself off in password fields
+1. Download `Tipe-windows.zip` from the latest [release](https://github.com/SkengBredda/tipe-keyboard/releases) and extract it (right-click, Extract All).
+2. Double-click `Install.cmd` and allow the administrator prompt.
+3. Press **Win + Space** and pick **Tipe Japanese helper**.
+4. Type an English word in Notepad, a browser or a chat app. The bubble shows the kana, the kanji and the romaji. Click one to put it in place of the English word.
 
-## Planned architecture
+To remove it, run `Uninstall.cmd` from the same folder (or from `C:\Program Files\Tipe`).
 
-- `core/`: shared Rust library for translation (JMdict plus an offline sentence model), suggestions (SQLite) and themes
-- `windows/`: Text Services Framework (TSF) text service in Rust, Windows 11 first
-- `linux/`: Fcitx5 add-on or IBus engine for Zorin OS, later
-- `settings/`: Tauri settings app for themes and pictures
+Tipe stays off in password and PIN boxes, and everything runs offline on your PC.
 
-## First milestone
+## What works now
 
-On Windows 11, typing an English word in any normal app shows its Japanese in a bubble beside the cursor, and clicking the bubble inserts it.
+- Japanese for each English word as you type, with common words ranked first
+- Kana first by default, plus kanji and romaji; two-word phrases such as "thank you"
+- Click to insert any of the three forms
+- Plural and verb endings ("cats", "running", "studied") map to the base word
+
+Planned next: word suggestions that learn from your typing, themes with background pictures, sentence translation, online refresh, and Linux (Zorin OS).
+
+## Layout
+
+- `core/`: shared Rust library: word lookup, kana to romaji, finding the word before the cursor
+- `windows/`: the Windows input method, a Text Services Framework (TSF) text service
+- `installer/`: install and uninstall scripts
+- `data/en-ja.tsv`: the bundled word list, built by `tools/build_dict.py` from JMdict
+- `tools/overrides.tsv`: hand-picked first answers for very common words
+
+## Building
+
+```
+cargo test -p tipe-core
+cargo build --release -p tipe-windows --target x86_64-pc-windows-msvc
+```
+
+Every push to `main` builds the Windows DLLs on GitHub Actions; tags starting with `v` publish a release.
 
 Full plan: https://claude.ai/artifact/PGFp7DhQwyfQjq5PyshUoV
 
-## Credits
+## Licence and credits
 
-Planned dictionary data: JMdict, by the Electronic Dictionary Research and Development Group, under CC BY-SA 4.0.
+Tipe's code is released under the [MIT License](LICENSE).
 
-## Licence
-
-Tipe's code is released under the [MIT License](LICENSE). Dictionary data keeps its own licence.
+The word list is derived from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), by the Electronic Dictionary Research and Development Group, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `data/en-ja.tsv` is shared under the same licence.
