@@ -36,11 +36,15 @@ mod app {
         BI_RGB, CLEARTYPE_QUALITY, DEFAULT_CHARSET, DIB_RGB_COLORS, DT_CENTER, DT_NOPREFIX,
         DT_SINGLELINE, DT_VCENTER, FW_BOLD, FW_NORMAL, HBRUSH, HFONT, TRANSPARENT, WHITE_BRUSH,
     };
+    use windows::Win32::Graphics::Gdi::{
+        CreateSolidBrush, FillRect, InvalidateRect, SetBkColor, HDC,
+    };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::Controls::Dialogs::{
         GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_PATHMUSTEXIST, OPENFILENAMEW,
     };
+    use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
     use windows::Win32::UI::Controls::{
         CheckDlgButton, IsDlgButtonChecked, BST_CHECKED, BST_UNCHECKED,
     };
@@ -64,6 +68,10 @@ mod app {
         WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WM_SETFONT, WM_TIMER,
         WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_GROUP, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
         WS_TABSTOP, WS_VISIBLE,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetDlgCtrlID, BS_OWNERDRAW, SW_HIDE, WM_CTLCOLORBTN, WM_CTLCOLOREDIT,
+        WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DRAWITEM, WM_ERASEBKGND,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetDlgItem, CBN_SELCHANGE, CBS_DROPDOWNLIST, CB_ADDSTRING, CB_GETCURSEL, CB_SETCURSEL,
@@ -550,6 +558,12 @@ mod app {
             .unwrap_or_default();
             let font = with_app(|a| a.font).unwrap_or_default();
             SendMessageW(hwnd, WM_SETFONT, WPARAM(font.0 as usize), LPARAM(1));
+            style_control(hwnd, class, style);
+            UI.with(|u| {
+                let mut u = u.borrow_mut();
+                let page = u.building;
+                u.controls.push((hwnd, id, page));
+            });
             hwnd
         }
     }
@@ -570,9 +584,134 @@ mod app {
         format!("Learned words: {} (kept only on this PC)", learned_words())
     }
 
+    /// The settings window's controls, each on a tab page (None: always shown).
+    struct Ui {
+        controls: Vec<(HWND, i32, Option<usize>)>,
+        page: usize,
+        building: Option<usize>,
+        palette: tipe_settings::Palette,
+        brush: HBRUSH,
+        hover_brush: HBRUSH,
+    }
+
+    thread_local! {
+        static UI: RefCell<Ui> = RefCell::new(Ui {
+            controls: Vec::new(),
+            page: 0,
+            building: None,
+            palette: tipe_settings::THEMES[0].1,
+            brush: HBRUSH::default(),
+            hover_brush: HBRUSH::default(),
+        });
+    }
+
+    const TABS: [&str; 4] = ["Bubble", "Typing", "Look", "Translator & updates"];
+    const ID_TAB0: i32 = 300;
+    const ID_HEADING: i32 = 400;
+    const ID_PREVIEW: i32 = 410;
+
+    fn is_dark(p: &tipe_settings::Palette) -> bool {
+        let c = p.background;
+        let (r, g, b) = (c & 255, (c >> 8) & 255, (c >> 16) & 255);
+        (r * 299 + g * 587 + b * 114) / 1000 < 128
+    }
+
+    /// Colours the window frame and the title bar to match the theme.
+    fn apply_frame(hwnd: HWND, p: &tipe_settings::Palette) {
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+        };
+        unsafe {
+            let dark = windows::Win32::Foundation::BOOL::from(is_dark(p));
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &dark as *const _ as *const core::ffi::c_void,
+                4,
+            );
+            for (attr, colour) in [
+                (DWMWA_CAPTION_COLOR, p.background),
+                (DWMWA_TEXT_COLOR, p.text),
+            ] {
+                let c = COLORREF(colour);
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    attr,
+                    &c as *const _ as *const core::ffi::c_void,
+                    4,
+                );
+            }
+        }
+    }
+
+    /// Gives a control the dark look on dark themes. Check boxes and radio buttons drop
+    /// the visual style there so they can be drawn in the theme's text colour.
+    fn style_control(h: HWND, class: PCWSTR, style: WINDOW_STYLE) {
+        let dark = UI.with(|u| is_dark(&u.borrow().palette));
+        if !dark {
+            return;
+        }
+        use windows::Win32::UI::Controls::SetWindowTheme;
+        unsafe {
+            let is_button = class.to_string().map(|c| c == "BUTTON").unwrap_or(false);
+            let is_combo = class.to_string().map(|c| c == "COMBOBOX").unwrap_or(false);
+            let kind = style.0 & 0xF;
+            if is_button && (kind == BS_AUTOCHECKBOX as u32 || kind == BS_AUTORADIOBUTTON as u32) {
+                let _ = SetWindowTheme(h, w!(""), w!(""));
+            } else if is_button && kind != 0xB {
+                let _ = SetWindowTheme(h, w!("DarkMode_Explorer"), PCWSTR::null());
+            } else if is_combo {
+                let _ = SetWindowTheme(h, w!("DarkMode_CFD"), PCWSTR::null());
+            }
+        }
+    }
+
+    /// Whether a control that only sometimes makes sense should show now.
+    fn useful(id: i32) -> bool {
+        match id {
+            ID_MODEL_GET => {
+                !sentences::installed() && !sentences::status().starts_with("Downloading")
+            }
+            ID_UPDATE_INSTALL => update::available().is_some() && !update::busy(),
+            ID_NO_PICTURE => tipe_settings::load().background,
+            _ => true,
+        }
+    }
+
+    fn show_page(hwnd: HWND, page: usize) {
+        let controls = UI.with(|u| {
+            let mut u = u.borrow_mut();
+            u.page = page;
+            u.controls.clone()
+        });
+        for (h, id, p) in controls {
+            let visible = p.is_none_or(|p| p == page) && useful(id);
+            unsafe {
+                let _ = ShowWindow(h, if visible { SW_SHOW } else { SW_HIDE });
+            }
+        }
+        unsafe {
+            let _ = InvalidateRect(hwnd, None, true);
+        }
+    }
+
+    /// Clears the window and lays it out again, for example in a new theme.
+    fn rebuild_settings(hwnd: HWND) {
+        let old = UI.with(|u| std::mem::take(&mut u.borrow_mut().controls));
+        for (h, _, _) in old {
+            unsafe {
+                let _ = DestroyWindow(h);
+            }
+        }
+        build_settings(hwnd);
+    }
+
     fn build_settings(hwnd: HWND) {
         let s = scale(hwnd);
         let px = |v: f32| (v * s).round() as i32;
+        let settings = tipe_settings::load();
+        let palette = *settings.palette();
         unsafe {
             let font = CreateFontW(
                 -px(15.0),
@@ -596,21 +735,72 @@ mod app {
                 }
                 a.font = font;
             });
+            UI.with(|u| {
+                let mut u = u.borrow_mut();
+                for b in [u.brush, u.hover_brush] {
+                    if !b.0.is_null() {
+                        let _ = DeleteObject(b);
+                    }
+                }
+                u.palette = palette;
+                u.brush = CreateSolidBrush(COLORREF(palette.background));
+                u.hover_brush = CreateSolidBrush(COLORREF(palette.hover));
+            });
         }
-        let settings = tipe_settings::load();
-        let (left, width, row) = (px(20.0), px(380.0), px(30.0));
-        let mut y = px(16.0);
+        apply_frame(hwnd, &palette);
+        let page_of = |p: Option<usize>| UI.with(|u| u.borrow_mut().building = p);
+        let (left, width, row) = (px(20.0), px(420.0), px(30.0));
         let static_class = w!("STATIC");
         let button = w!("BUTTON");
+        let check = WINDOW_STYLE(BS_AUTOCHECKBOX as u32) | WS_TABSTOP | WS_GROUP;
+        let push = WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP;
+        let dropdown = WINDOW_STYLE(CBS_DROPDOWNLIST as u32) | WS_VSCROLL | WS_TABSTOP | WS_GROUP;
+        let set_check = |id: i32, on: bool| unsafe {
+            let _ = CheckDlgButton(hwnd, id, if on { BST_CHECKED } else { BST_UNCHECKED });
+        };
+        let heading = |text: &str, y: i32| {
+            control(
+                hwnd,
+                static_class,
+                text,
+                WINDOW_STYLE(0),
+                ID_HEADING,
+                (left, y, width, px(22.0)),
+            );
+        };
+
+        // Always at the top: pause, then the tabs.
+        page_of(None);
+        let mut y = px(14.0);
         control(
             hwnd,
-            static_class,
-            "Show this first in the bubble:",
-            WINDOW_STYLE(0),
-            0,
-            (left, y, width, px(22.0)),
+            button,
+            "Pause Tipe",
+            check,
+            ID_PAUSE,
+            (left, y, width, px(24.0)),
         );
-        y += px(26.0);
+        set_check(ID_PAUSE, settings.paused);
+        y += px(36.0);
+        let tab_w = (width - px(6.0) * 3) / 4;
+        for (i, name) in TABS.iter().enumerate() {
+            control(
+                hwnd,
+                button,
+                name,
+                WINDOW_STYLE(BS_OWNERDRAW as u32) | WS_TABSTOP,
+                ID_TAB0 + i as i32,
+                (left + i as i32 * (tab_w + px(6.0)), y, tab_w, px(32.0)),
+            );
+        }
+        let top = y + px(48.0);
+        let mut bottom = top;
+
+        // Bubble.
+        page_of(Some(0));
+        let mut y = top;
+        heading("Show this first in the bubble", y);
+        y += px(28.0);
         let radio = WINDOW_STYLE(BS_AUTORADIOBUTTON as u32) | WS_TABSTOP;
         control(
             hwnd,
@@ -618,7 +808,7 @@ mod app {
             "Kana (あいう)",
             radio | WS_GROUP,
             ID_KANA,
-            (left + px(12.0), y, px(120.0), px(24.0)),
+            (left + px(8.0), y, px(130.0), px(24.0)),
         );
         control(
             hwnd,
@@ -626,7 +816,7 @@ mod app {
             "Kanji (漢字)",
             radio,
             ID_KANJI,
-            (left + px(136.0), y, px(110.0), px(24.0)),
+            (left + px(145.0), y, px(120.0), px(24.0)),
         );
         control(
             hwnd,
@@ -634,167 +824,57 @@ mod app {
             "Romaji (abc)",
             radio,
             ID_ROMAJI,
-            (left + px(250.0), y, px(120.0), px(24.0)),
+            (left + px(275.0), y, px(130.0), px(24.0)),
         );
-        y += row + px(8.0);
-        let check = WINDOW_STYLE(BS_AUTOCHECKBOX as u32) | WS_TABSTOP | WS_GROUP;
-        let checks = [
-            (ID_ALL_FORMS, "Show all three forms", settings.all_forms),
+        set_check(
+            match settings.first_form {
+                FirstForm::Kana => ID_KANA,
+                FirstForm::Kanji => ID_KANJI,
+                FirstForm::Romaji => ID_ROMAJI,
+            },
+            true,
+        );
+        y += row + px(10.0);
+        control(
+            hwnd,
+            button,
+            "Show all three forms",
+            check,
+            ID_ALL_FORMS,
+            (left, y, width, px(24.0)),
+        );
+        set_check(ID_ALL_FORMS, settings.all_forms);
+        y += row;
+        control(
+            hwnd,
+            button,
+            "Translate each sentence when it ends",
+            check,
+            ID_SENTENCES,
+            (left, y, width, px(24.0)),
+        );
+        set_check(ID_SENTENCES, settings.sentences);
+        y += row;
+        bottom = bottom.max(y);
+
+        // Typing.
+        page_of(Some(1));
+        let mut y = top;
+        heading("While you type", y);
+        y += px(28.0);
+        for (id, text, on) in [
             (
                 ID_CONTEXT,
-                "Use the words before to pick the right meaning",
+                "Use earlier words to pick the right meaning",
                 settings.context,
             ),
-            (ID_SUGGEST, "Suggest words as I type", settings.suggestions),
-            (
-                ID_LEARN,
-                "Learn from what I type to improve suggestions",
-                settings.learn,
-            ),
-            (
-                ID_SENTENCES,
-                "Show each sentence word by word when it ends",
-                settings.sentences,
-            ),
-            (ID_PAUSE, "Pause Tipe", settings.paused),
-        ];
-        for (id, text, on) in checks {
+            (ID_SUGGEST, "Suggest words", settings.suggestions),
+            (ID_LEARN, "Learn from what I type", settings.learn),
+        ] {
             control(hwnd, button, text, check, id, (left, y, width, px(24.0)));
-            unsafe {
-                let _ = CheckDlgButton(hwnd, id, if on { BST_CHECKED } else { BST_UNCHECKED });
-            }
+            set_check(id, on);
             y += row;
         }
-        let form_id = match settings.first_form {
-            FirstForm::Kana => ID_KANA,
-            FirstForm::Kanji => ID_KANJI,
-            FirstForm::Romaji => ID_ROMAJI,
-        };
-        unsafe {
-            let _ = CheckDlgButton(hwnd, form_id, BST_CHECKED);
-        }
-        // The offline sentence translator.
-        control(
-            hwnd,
-            static_class,
-            &sentences::status(),
-            WINDOW_STYLE(0),
-            ID_MODEL_STATUS,
-            (left, y + px(2.0), width, px(40.0)),
-        );
-        y += px(42.0);
-        let get = control(
-            hwnd,
-            button,
-            "Download sentence translator",
-            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP,
-            ID_MODEL_GET,
-            (left, y, px(240.0), px(30.0)),
-        );
-        unsafe {
-            let _ = EnableWindow(get, !sentences::installed());
-        }
-        y += px(38.0);
-        // Updates.
-        control(
-            hwnd,
-            static_class,
-            &update::status(),
-            WINDOW_STYLE(0),
-            ID_UPDATE_STATUS,
-            (left, y + px(2.0), width, px(40.0)),
-        );
-        y += px(42.0);
-        control(
-            hwnd,
-            button,
-            "Check for updates",
-            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP,
-            ID_UPDATE_CHECK,
-            (left, y, px(170.0), px(30.0)),
-        );
-        let install = control(
-            hwnd,
-            button,
-            "Install update",
-            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP,
-            ID_UPDATE_INSTALL,
-            (left + px(180.0), y, px(150.0), px(30.0)),
-        );
-        unsafe {
-            let _ = EnableWindow(install, update::available().is_some());
-        }
-        y += px(38.0);
-        // Look: theme colours and a background picture.
-        y += px(10.0);
-        control(
-            hwnd,
-            static_class,
-            "Bubble theme:",
-            WINDOW_STYLE(0),
-            0,
-            (left, y + px(3.0), px(110.0), px(22.0)),
-        );
-        let dropdown = WINDOW_STYLE(CBS_DROPDOWNLIST as u32) | WS_VSCROLL | WS_TABSTOP | WS_GROUP;
-        let themes = control(
-            hwnd,
-            w!("COMBOBOX"),
-            "",
-            dropdown,
-            ID_THEME,
-            (left + px(120.0), y, px(150.0), px(200.0)),
-        );
-        for (name, _) in tipe_settings::THEMES {
-            add_item(themes, name);
-        }
-        select_item(themes, settings.theme as usize);
-        y += row + px(6.0);
-        let push = WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP;
-        control(
-            hwnd,
-            button,
-            "Choose picture...",
-            push,
-            ID_PICK,
-            (left, y, px(150.0), px(30.0)),
-        );
-        let remove = control(
-            hwnd,
-            button,
-            "Remove picture",
-            push,
-            ID_NO_PICTURE,
-            (left + px(160.0), y, px(140.0), px(30.0)),
-        );
-        unsafe {
-            let _ = EnableWindow(remove, settings.background);
-        }
-        y += px(38.0);
-        control(
-            hwnd,
-            static_class,
-            "Picture fade:",
-            WINDOW_STYLE(0),
-            0,
-            (left, y + px(3.0), px(110.0), px(22.0)),
-        );
-        let fades = control(
-            hwnd,
-            w!("COMBOBOX"),
-            "",
-            dropdown,
-            ID_FADE,
-            (left + px(120.0), y, px(150.0), px(200.0)),
-        );
-        for f in FADES {
-            add_item(fades, &format!("{f}%"));
-        }
-        let fade_index = FADES
-            .iter()
-            .position(|f| *f >= settings.background_fade)
-            .unwrap_or(FADES.len() - 1);
-        select_item(fades, fade_index);
-        y += row + px(4.0);
         y += px(10.0);
         control(
             hwnd,
@@ -811,7 +891,155 @@ mod app {
             "Clear learned words",
             push,
             ID_CLEAR,
+            (left, y, px(180.0), px(30.0)),
+        );
+        y += px(38.0);
+        bottom = bottom.max(y);
+
+        // Look.
+        page_of(Some(2));
+        let mut y = top;
+        control(
+            hwnd,
+            static_class,
+            "Theme",
+            WINDOW_STYLE(0),
+            0,
+            (left, y + px(4.0), px(110.0), px(22.0)),
+        );
+        let themes = control(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            dropdown,
+            ID_THEME,
+            (left + px(120.0), y, px(170.0), px(220.0)),
+        );
+        for (name, _) in tipe_settings::THEMES {
+            add_item(themes, name);
+        }
+        select_item(themes, settings.theme as usize);
+        y += row + px(8.0);
+        control(
+            hwnd,
+            static_class,
+            "Picture fade",
+            WINDOW_STYLE(0),
+            0,
+            (left, y + px(4.0), px(110.0), px(22.0)),
+        );
+        let fades = control(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            dropdown,
+            ID_FADE,
+            (left + px(120.0), y, px(170.0), px(220.0)),
+        );
+        for f in FADES {
+            add_item(fades, &format!("{f}%"));
+        }
+        select_item(
+            fades,
+            FADES
+                .iter()
+                .position(|f| *f >= settings.background_fade)
+                .unwrap_or(FADES.len() - 1),
+        );
+        y += row + px(8.0);
+        control(
+            hwnd,
+            button,
+            "Choose picture...",
+            push,
+            ID_PICK,
+            (left, y, px(160.0), px(30.0)),
+        );
+        control(
+            hwnd,
+            button,
+            "Remove picture",
+            push,
+            ID_NO_PICTURE,
+            (left + px(170.0), y, px(150.0), px(30.0)),
+        );
+        y += px(42.0);
+        heading("Preview", y);
+        y += px(26.0);
+        control(
+            hwnd,
+            static_class,
+            "",
+            WINDOW_STYLE(13), /* SS_OWNERDRAW */
+            ID_PREVIEW,
+            (left, y, px(260.0), px(118.0)),
+        );
+        y += px(126.0);
+        bottom = bottom.max(y);
+
+        // Translator & updates.
+        page_of(Some(3));
+        let mut y = top;
+        heading("Sentence translator", y);
+        y += px(26.0);
+        control(
+            hwnd,
+            static_class,
+            &sentences::status(),
+            WINDOW_STYLE(0),
+            ID_MODEL_STATUS,
+            (left, y, width, px(40.0)),
+        );
+        y += px(42.0);
+        control(
+            hwnd,
+            button,
+            "Download sentence translator",
+            push,
+            ID_MODEL_GET,
+            (left, y, px(250.0), px(30.0)),
+        );
+        y += px(46.0);
+        heading("Updates", y);
+        y += px(26.0);
+        control(
+            hwnd,
+            static_class,
+            &update::status(),
+            WINDOW_STYLE(0),
+            ID_UPDATE_STATUS,
+            (left, y, width, px(40.0)),
+        );
+        y += px(42.0);
+        control(
+            hwnd,
+            button,
+            "Check for updates",
+            push,
+            ID_UPDATE_CHECK,
             (left, y, px(170.0), px(30.0)),
+        );
+        control(
+            hwnd,
+            button,
+            "Install update",
+            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP,
+            ID_UPDATE_INSTALL,
+            (left + px(180.0), y, px(150.0), px(30.0)),
+        );
+        y += px(38.0);
+        bottom = bottom.max(y);
+
+        // Always at the bottom.
+        page_of(None);
+        let y = bottom + px(10.0);
+        control(
+            hwnd,
+            static_class,
+            "Switch keyboards with Win + Space and pick \"Tipe Japanese helper\".",
+            WINDOW_STYLE(0),
+            0,
+            (left, y + px(4.0), width - px(110.0), px(40.0)),
         );
         control(
             hwnd,
@@ -821,16 +1049,10 @@ mod app {
             ID_CLOSE,
             (left + width - px(100.0), y, px(100.0), px(30.0)),
         );
-        y += px(44.0);
-        control(
-            hwnd,
-            static_class,
-            "Switch keyboards with Win + Space and pick \"Tipe Japanese helper\".",
-            WINDOW_STYLE(0),
-            0,
-            (left, y, width, px(40.0)),
-        );
-        y += px(48.0);
+        let y = y + px(50.0);
+
+        let page = UI.with(|u| u.borrow().page);
+        show_page(hwnd, page);
         // Size the window so the client area fits the controls.
         let mut rect = RECT {
             left: 0,
@@ -856,7 +1078,82 @@ mod app {
                 windows::Win32::UI::WindowsAndMessaging::SWP_NOMOVE
                     | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER,
             );
+            let _ = InvalidateRect(hwnd, None, true);
         }
+    }
+
+    /// Draws a tab button or the preview bubble.
+    unsafe fn draw_item(item: &DRAWITEMSTRUCT) {
+        let p = UI.with(|u| u.borrow().palette);
+        let page = UI.with(|u| u.borrow().page);
+        let dc = item.hDC;
+        let r = item.rcItem;
+        let id = item.CtlID as i32;
+        SetBkMode(dc, TRANSPARENT);
+        let font = with_app(|a| a.font).unwrap_or_default();
+        let old = SelectObject(dc, font);
+        if (ID_TAB0..ID_TAB0 + 4).contains(&id) {
+            let selected = (id - ID_TAB0) as usize == page;
+            let fill = CreateSolidBrush(COLORREF(if selected { p.hover } else { p.background }));
+            FillRect(dc, &r, fill);
+            let _ = DeleteObject(fill);
+            if selected {
+                let bar = CreateSolidBrush(COLORREF(p.label));
+                let line = RECT {
+                    top: r.bottom - 3,
+                    ..r
+                };
+                FillRect(dc, &line, bar);
+                let _ = DeleteObject(bar);
+            }
+            SetTextColor(dc, COLORREF(if selected { p.text } else { p.muted }));
+            let mut t: Vec<u16> = TABS[(id - ID_TAB0) as usize].encode_utf16().collect();
+            let mut rr = r;
+            DrawTextW(
+                dc,
+                &mut t,
+                &mut rr,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+            );
+        } else if id == ID_PREVIEW {
+            // A small bubble in the current theme, like the one beside the cursor.
+            let border = CreateSolidBrush(COLORREF(p.border));
+            FillRect(dc, &r, border);
+            let _ = DeleteObject(border);
+            let inner = RECT {
+                left: r.left + 1,
+                top: r.top + 1,
+                right: r.right - 1,
+                bottom: r.bottom - 1,
+            };
+            let bg = CreateSolidBrush(COLORREF(p.background));
+            FillRect(dc, &inner, bg);
+            let _ = DeleteObject(bg);
+            let h = (r.bottom - r.top) / 5;
+            let lines: [(&str, u32, i32); 4] = [
+                ("dog  ·  犬", p.muted, 0),
+                ("kana    いぬ", p.text, 1),
+                ("kanji   犬", p.label, 2),
+                ("dogs    いぬたち", p.suggest, 3),
+            ];
+            for (text, colour, i) in lines {
+                SetTextColor(dc, COLORREF(colour));
+                let mut t: Vec<u16> = text.encode_utf16().collect();
+                let mut rr = RECT {
+                    left: r.left + 12,
+                    top: r.top + 8 + i * h + i * 4,
+                    right: r.right - 8,
+                    bottom: r.top + 8 + (i + 1) * h + i * 4,
+                };
+                DrawTextW(
+                    dc,
+                    &mut t,
+                    &mut rr,
+                    DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX,
+                );
+            }
+        }
+        SelectObject(dc, old);
     }
 
     fn add_item(combo: HWND, text: &str) {
@@ -1002,6 +1299,16 @@ mod app {
     }
 
     fn update_count(hwnd: HWND) {
+        let page = UI.with(|u| u.borrow().page);
+        let controls = UI.with(|u| u.borrow().controls.clone());
+        for (h, id, p) in controls {
+            if matches!(id, ID_MODEL_GET | ID_UPDATE_INSTALL | ID_NO_PICTURE) {
+                let visible = p.is_none_or(|p| p == page) && useful(id);
+                unsafe {
+                    let _ = ShowWindow(h, if visible { SW_SHOW } else { SW_HIDE });
+                }
+            }
+        }
         set_label(hwnd, ID_COUNT, &count_text());
         set_label(hwnd, ID_MODEL_STATUS, &sentences::status());
         set_label(hwnd, ID_UPDATE_STATUS, &update::status());
@@ -1047,10 +1354,19 @@ mod app {
                 let id = (wparam.0 & 0xffff) as i32;
                 let notify = ((wparam.0 >> 16) & 0xffff) as u32;
                 match id {
-                    ID_THEME | ID_FADE => {
+                    ID_THEME => {
+                        if notify == CBN_SELCHANGE {
+                            save_from(hwnd);
+                            rebuild_settings(hwnd);
+                        }
+                    }
+                    ID_FADE => {
                         if notify == CBN_SELCHANGE {
                             save_from(hwnd);
                         }
+                    }
+                    t if (ID_TAB0..ID_TAB0 + 4).contains(&t) => {
+                        show_page(hwnd, (t - ID_TAB0) as usize);
                     }
                     ID_PICK => choose_picture(hwnd),
                     ID_UPDATE_CHECK => {
@@ -1082,12 +1398,42 @@ mod app {
                 let _ = DestroyWindow(hwnd);
                 LRESULT(0)
             }
+            WM_ERASEBKGND => {
+                let brush = UI.with(|u| u.borrow().brush);
+                let mut r = RECT::default();
+                let _ = GetClientRect(hwnd, &mut r);
+                FillRect(HDC(wparam.0 as *mut core::ffi::c_void), &r, brush);
+                LRESULT(1)
+            }
+            WM_CTLCOLORSTATIC | WM_CTLCOLORBTN | WM_CTLCOLORLISTBOX | WM_CTLCOLOREDIT => {
+                let (p, brush) = UI.with(|u| {
+                    let u = u.borrow();
+                    (u.palette, u.brush)
+                });
+                let dc = HDC(wparam.0 as *mut core::ffi::c_void);
+                let child = HWND(lparam.0 as *mut core::ffi::c_void);
+                let id = GetDlgCtrlID(child);
+                let colour = match id {
+                    ID_HEADING => p.label,
+                    ID_COUNT | ID_MODEL_STATUS | ID_UPDATE_STATUS => p.muted,
+                    _ => p.text,
+                };
+                SetTextColor(dc, COLORREF(colour));
+                SetBkColor(dc, COLORREF(p.background));
+                LRESULT(brush.0 as isize)
+            }
+            WM_DRAWITEM => {
+                let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
+                draw_item(item);
+                LRESULT(1)
+            }
             WM_TIMER if wparam.0 == COUNT_TIMER => {
                 update_count(hwnd);
                 LRESULT(0)
             }
             WM_DESTROY => {
                 let _ = KillTimer(hwnd, COUNT_TIMER);
+                UI.with(|u| u.borrow_mut().controls.clear());
                 with_app(|a| a.settings_window = HWND::default());
                 LRESULT(0)
             }

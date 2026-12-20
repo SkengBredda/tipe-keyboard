@@ -300,47 +300,31 @@ impl Bubble {
         if self.waiting.get() != id || !unsafe { IsWindowVisible(self.hwnd.get()) }.as_bool() {
             return;
         }
-        let (footer, mut lines) = {
-            let c = self.content.borrow();
-            (c.footer.clone(), c.lines.clone())
-        };
-        for l in &mut lines {
-            if let Kind::Form { .. } = l.kind {
-                l.kind = Kind::Form { big: false };
+        let footer = self.content.borrow().footer.clone();
+        // The reply is the Japanese, then (when known) its kana and romaji. Only those
+        // three lines are shown, each once; the word-by-word key stays at the bottom.
+        let mut lines: Vec<Line> = Vec::new();
+        for (label, part) in ["sentence", "reading", "romaji"]
+            .into_iter()
+            .zip(text.lines())
+        {
+            let part = part.trim();
+            if part.is_empty() || lines.iter().any(|l| l.insert == part) {
+                continue;
             }
+            lines.push(Line {
+                label: label.into(),
+                insert: part.to_string(),
+                kind: Kind::Form {
+                    big: lines.is_empty(),
+                },
+                replace: false,
+            });
         }
-        // The reply is the Japanese, then (when known) its kana and romaji.
-        let mut parts = text.lines();
-        let japanese = parts.next().unwrap_or("").to_string();
-        let mut top = vec![Line {
-            label: "sentence".into(),
-            insert: japanese,
-            kind: Kind::Form { big: true },
-            replace: false,
-        }];
-        for label in ["reading", "romaji"] {
-            if let Some(p) = parts.next().filter(|p| !p.trim().is_empty()) {
-                top.push(Line {
-                    label: label.into(),
-                    insert: p.to_string(),
-                    kind: Kind::Form { big: false },
-                    replace: false,
-                });
-            }
+        if lines.is_empty() {
+            return;
         }
-        // The word-by-word lines follow, labelled as such.
-        for l in &mut lines {
-            l.label = format!("{} (words)", l.label);
-        }
-        top.extend(lines);
-        let lines = top;
-        let header = "Sentence translation (offline, may not be perfect)".to_string();
-        self.show(
-            header,
-            lines,
-            format!("Word by word: {footer}"),
-            self.anchor.get(),
-        );
+        self.show("Translation".to_string(), lines, footer, self.anchor.get());
     }
 
     pub fn set_on_pick(&self, f: PickFn) {

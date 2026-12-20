@@ -2,6 +2,17 @@
 
 All notable changes to Tipe, newest first. Each step lists what changed for you as a user, with the commit it shipped in. From step 6 on, every build published for updates is listed here too.
 
+## Step 7: Cleaner, themed settings (2026-12-20)
+
+### Added
+- The settings window uses your bubble theme: background, text, tabs and title bar. Dark themes get dark buttons and dropdowns too. Changing the theme recolours the window straight away.
+- Settings are split into tabs: **Bubble**, **Typing**, **Look** and **Translator & updates**. **Pause Tipe** sits at the top, above the tabs.
+- A preview bubble on the **Look** tab shows the theme's colours.
+
+### Changed
+- Buttons that can't do anything are hidden: **Download sentence translator** once it's installed, **Install update** until there is one, and **Remove picture** when there's no picture.
+- When a sentence's translation arrives, the bubble shows just three lines (translation, reading, romaji) without repeats, headed "Translation". The word-by-word key stays at the bottom.
+
 ## Step 6: Updates when online (2026-12-20)
 
 ### Added

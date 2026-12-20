@@ -452,7 +452,7 @@ impl TextService {
             .iter()
             .map(|p| format!("{} = {}", p.english, p.entry.text(forms[0])))
             .collect();
-        let header = "Sentence, word by word (not full grammar)".to_string();
+        let header = "Sentence, word by word".to_string();
         let footer = pairs.join(";  ");
         let bubble = self.state.borrow().bubble.clone();
         let Some(bubble) = bubble else { return };
