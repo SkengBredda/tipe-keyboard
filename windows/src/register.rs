@@ -194,15 +194,19 @@ pub fn install_for_user(remove: bool) -> Result<()> {
                 .map(|h| (h.0 as usize & 0xffff) as u16)
                 .collect();
         }
-        let mut langs: Vec<u16> = crate::LANG_IDS
-            .iter()
-            .copied()
-            .filter(|l| user_langs.contains(l))
-            .take(1)
-            .collect();
-        if langs.is_empty() {
-            langs.push(user_langs.first().copied().unwrap_or(crate::LANG_IDS[0]));
-        }
+        let langs: Vec<u16> = if remove {
+            // Take Tipe off every English it may be listed under.
+            crate::LANG_IDS.to_vec()
+        } else {
+            // Add it once, under the user's own first English, in their order.
+            let first = user_langs
+                .iter()
+                .copied()
+                .find(|l| crate::LANG_IDS.contains(l));
+            vec![first
+                .or(user_langs.first().copied())
+                .unwrap_or(crate::LANG_IDS[0])]
+        };
         let mut ok = true;
         for lang in langs {
             let spec = HSTRING::from(format!(
