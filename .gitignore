@@ -1,0 +1,10 @@
+/target/
+**/target/
+*.pdb
+*.dll
+*.exe
+*.msi
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
