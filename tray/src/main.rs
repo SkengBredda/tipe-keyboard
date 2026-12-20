@@ -103,6 +103,7 @@ pub(crate) mod app {
     const ID_UPDATE_CHECK: i32 = 151;
     const ID_UPDATE_INSTALL: i32 = 152;
     const UPDATE_TIMER: usize = 7;
+    const RESTART_TIMER: usize = 8;
     const WM_UPDATE_FOUND: u32 = WM_APP + 3;
     const ID_COUNT: i32 = 120;
     const COUNT_TIMER: usize = 1;
@@ -144,6 +145,13 @@ pub(crate) mod app {
                     }
                 }
                 return;
+            }
+            // Quitting paused the bubbles; starting again turns them back on.
+            if tipe_settings::paused_by_quit() {
+                let mut s = tipe_settings::load();
+                s.paused = false;
+                let _ = tipe_settings::save(&s);
+                tipe_settings::set_paused_by_quit(false);
             }
             sentences::start_server();
             let instance: HINSTANCE = GetModuleHandleW(None).unwrap_or_default().into();
@@ -194,6 +202,7 @@ pub(crate) mod app {
             });
             add_icon();
             let _ = SetTimer(tray, UPDATE_TIMER, 60 * 1000, None);
+            let _ = SetTimer(tray, RESTART_TIMER, 5 * 1000, None);
             if open_now {
                 open_settings();
             }
@@ -255,6 +264,48 @@ pub(crate) mod app {
         ));
         // The tooltip says so too, in case Windows holds notifications back (Do not disturb).
         refresh_icon();
+    }
+
+    /// After an update, names the apps that still have the old Tipe loaded (the installer
+    /// lists them in %LOCALAPPDATA%\Tipe\restart-apps.txt).
+    fn notify_restart() {
+        let Some(base) = std::env::var_os("LOCALAPPDATA") else {
+            return;
+        };
+        let path = std::path::PathBuf::from(base)
+            .join("Tipe")
+            .join("restart-apps.txt");
+        let Ok(list) = std::fs::read_to_string(&path) else {
+            return;
+        };
+        let _ = std::fs::remove_file(&path);
+        let apps: Vec<&str> = list
+            .lines()
+            .map(|l| l.trim_start_matches('\u{feff}').trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        if apps.is_empty() {
+            return;
+        }
+        let Some(mut data) = icon_data() else { return };
+        data.uFlags |= NIF_INFO;
+        let title: Vec<u16> = "Tipe updated".encode_utf16().collect();
+        let mut text = format!(
+            "Close and reopen these apps to use the new version: {}. Or sign out and back in.",
+            apps.join(", ")
+        );
+        if text.encode_utf16().count() > 250 {
+            text = "Close and reopen the apps you type in to use the new version, or sign out and back in.".into();
+        }
+        let text: Vec<u16> = text.encode_utf16().collect();
+        data.szInfoTitle[..title.len()].copy_from_slice(&title);
+        data.szInfo[..text.len()].copy_from_slice(&text);
+        data.dwInfoFlags = NIIF_INFO;
+        let ok = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool();
+        log(&format!(
+            "restart notification for {}: shown={ok}",
+            apps.join(", ")
+        ));
     }
 
     /// Notes for troubleshooting, in %TEMP%\tipe-tray.log.
@@ -410,7 +461,7 @@ pub(crate) mod app {
             };
             let _ = AppendMenuW(menu, pause_flags, MENU_PAUSE, w!("Pause Tipe"));
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-            let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit tray icon"));
+            let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit Tipe"));
             let mut p = POINT::default();
             let _ = GetCursorPos(&mut p);
             // Needed so the menu closes when the user clicks elsewhere.
@@ -429,6 +480,7 @@ pub(crate) mod app {
     }
 
     fn set_paused(paused: bool) {
+        tipe_settings::set_paused_by_quit(false);
         let mut s = tipe_settings::load();
         s.paused = paused;
         let _ = tipe_settings::save(&s);
@@ -483,6 +535,11 @@ pub(crate) mod app {
                 });
                 LRESULT(0)
             }
+            WM_TIMER if wparam.0 == RESTART_TIMER => {
+                let _ = KillTimer(hwnd, RESTART_TIMER);
+                notify_restart();
+                LRESULT(0)
+            }
             WM_UPDATE_FOUND => {
                 notify_update();
                 LRESULT(0)
@@ -496,6 +553,12 @@ pub(crate) mod app {
                     MENU_SETTINGS => open_settings(),
                     MENU_PAUSE => set_paused(!tipe_settings::load().paused),
                     MENU_QUIT => {
+                        // The bubbles come from the keyboard inside each app, so quitting
+                        // pauses them too, until the tray starts again.
+                        if !tipe_settings::load().paused {
+                            set_paused(true);
+                            tipe_settings::set_paused_by_quit(true);
+                        }
                         let _ = DestroyWindow(hwnd);
                     }
                     _ => {}

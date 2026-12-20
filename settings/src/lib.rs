@@ -181,10 +181,38 @@ mod registry {
         }
         result
     }
+
+    /// True when Tipe was paused by quitting the tray icon, so that starting it again
+    /// (or signing in) turns the bubbles back on.
+    pub fn paused_by_quit() -> bool {
+        get("PausedByQuit").is_some_and(|v| v != 0)
+    }
+
+    pub fn set_paused_by_quit(on: bool) {
+        let mut key = HKEY::default();
+        unsafe {
+            if RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                KEY,
+                0,
+                PCWSTR::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_WRITE,
+                None,
+                &mut key,
+                None,
+            ) == ERROR_SUCCESS
+            {
+                let bytes = (on as u32).to_le_bytes();
+                let _ = RegSetValueExW(key, w!("PausedByQuit"), 0, REG_DWORD, Some(&bytes));
+                let _ = RegCloseKey(key);
+            }
+        }
+    }
 }
 
 #[cfg(windows)]
-pub use registry::{load, save};
+pub use registry::{load, paused_by_quit, save, set_paused_by_quit};
 
 /// Settings read at most once a second, for code that asks on every key press.
 #[cfg(windows)]

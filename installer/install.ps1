@@ -58,6 +58,23 @@ if ($Elevated) {
 
 Remove-Item $Log -ErrorAction SilentlyContinue
 Get-ChildItem $here -File | Unblock-File -ErrorAction SilentlyContinue
+
+# Apps that have the old Tipe loaded keep it until they are closed: note which ones,
+# so the tray can say which to reopen.
+$open = foreach ($dll in 'tipe.dll', 'tipe32.dll') {
+    tasklist /m $dll /fo csv /nh 2>$null | ConvertFrom-Csv -Header Image, Id, Modules |
+        Where-Object { $_.Image -like '*.exe' -and $_.Image -notin 'tipe-tray.exe', 'powershell.exe', 'rundll32.exe' } |
+        ForEach-Object { $_.Image -replace '\.exe$', '' }
+}
+$open = @($open | Sort-Object -Unique)
+$restartFile = Join-Path $env:LOCALAPPDATA 'Tipe\restart-apps.txt'
+if ($open.Count -gt 0) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $restartFile) | Out-Null
+    Set-Content -Path $restartFile -Value $open -Encoding UTF8
+    Write-Log "Apps using the old Tipe: $($open -join ', ')"
+} else {
+    Remove-Item $restartFile -ErrorAction SilentlyContinue
+}
 Write-Log 'Installing Tipe (Windows will ask for administrator permission)...'
 $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$($MyInvocation.MyCommand.Path)`"", '-Elevated', '-Log', "`"$Log`"")
@@ -81,7 +98,12 @@ if (Test-Path $tray) {
 }
 Write-Host ''
 Write-Host 'Tipe is installed.'
-Write-Host 'Close and reopen any apps that were open (or sign out and back in), so they pick Tipe up.'
+if ($open.Count -gt 0) {
+    Write-Host "These apps still use the old Tipe until you close and reopen them: $($open -join ', ')."
+    Write-Host 'Signing out and back in does all of them at once.'
+} else {
+    Write-Host 'Close and reopen any apps that were open (or sign out and back in), so they pick Tipe up.'
+}
 Write-Host 'The Tipe icon (a blue square with a Japanese letter) is in the system tray; it may be under the ^ arrow. Click it for settings.'
 Write-Host 'Then press Win + Space, pick "Tipe Japanese helper", and type English.'
 Write-Host 'If it is not in the list, add it in Settings > Time & language > Language & region > your English language > Language options > Add a keyboard.'
