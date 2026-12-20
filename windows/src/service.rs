@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, OnceLock};
 
-use tipe_core::{context, Dictionary, Entry, Form, Suggester, WordTracker};
+use tipe_core::{context, sentence, Dictionary, Entry, Form, Suggester, WordTracker};
 use tipe_settings::{FirstForm, Settings};
 use windows::core::{implement, IUnknown, Interface, Result, VARIANT};
 use windows::Win32::Foundation::{BOOL, POINT, RECT};
@@ -261,7 +261,10 @@ impl ITfTextEditSink_Impl for TextService_Impl {
             }
             None => {
                 self.state.borrow_mut().pending = None;
-                self.hide()
+                match settings.sentences.then(|| read_sentence(ctx, ec)).flatten() {
+                    Some((sentence, rect)) => self.show_sentence(ctx, &sentence, rect, &settings),
+                    None => self.hide(),
+                }
             }
         }
         Ok(())
@@ -406,6 +409,48 @@ impl TextService {
     }
 
     /// Puts `text` in place of the English word before the cursor (or at the cursor).
+    /// Word-by-word Japanese for the sentence that just ended.
+    fn show_sentence(
+        &self,
+        ctx: &ITfContext,
+        sentence: &str,
+        rect: Option<RECT>,
+        settings: &Settings,
+    ) {
+        let pieces = sentence::gloss(dictionary(), sentence, settings.context);
+        if pieces.len() < 2 {
+            self.hide();
+            return;
+        }
+        let forms = forms_in_order(settings);
+        let mut lines = Vec::new();
+        for (i, form) in forms.iter().enumerate() {
+            let words: Vec<String> = pieces.iter().map(|p| p.entry.text(*form)).collect();
+            let sep = if *form == Form::Romaji { " " } else { "・" };
+            lines.push(Line {
+                label: label(*form).to_string(),
+                insert: words.join(sep),
+                kind: Kind::Form { big: i == 0 },
+                replace: false,
+            });
+        }
+        let pairs: Vec<String> = pieces
+            .iter()
+            .map(|p| format!("{} = {}", p.english, p.entry.text(forms[0])))
+            .collect();
+        let header = "Sentence, word by word (not full grammar)".to_string();
+        let footer = pairs.join(";  ");
+        let bubble = self.state.borrow().bubble.clone();
+        let Some(bubble) = bubble else { return };
+        let rect = rect.or_else(|| caret_rect_fallback(ctx));
+        bubble.set_style(
+            *settings.palette(),
+            settings.background.then_some(settings.background_version),
+            settings.background_fade,
+        );
+        bubble.show(header, lines, footer, rect);
+    }
+
     fn insert(&self, text: &str, replace: bool) {
         let (ctx, client_id) = {
             let st = self.state.borrow();
@@ -571,6 +616,19 @@ fn read_word(ctx: &ITfContext, ec: u32) -> Option<WordAtCaret> {
         before: before_words,
         rect,
     })
+}
+
+/// The sentence that just ended before the cursor, and where the cursor is on screen.
+fn read_sentence(ctx: &ITfContext, ec: u32) -> Option<(String, Option<RECT>)> {
+    let caret = caret_range(ctx, ec)?;
+    if is_password(ctx, ec, &caret) {
+        return None;
+    }
+    let before = before_caret(&caret, ec)?;
+    let text = range_text(&before, ec)?;
+    let sentence = sentence::ended_sentence(&text)?.to_string();
+    let rect = phrase_range(&caret, ec, 1, 1).and_then(|r| screen_rect(ctx, ec, &r));
+    Some((sentence, rect))
 }
 
 fn screen_rect(ctx: &ITfContext, ec: u32, range: &ITfRange) -> Option<RECT> {

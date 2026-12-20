@@ -2,7 +2,7 @@
 
 Tipe is a Windows input method for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese for the word you just typed. Click a line in the bubble to swap the English word for that Japanese.
 
-Status: milestone 3 (test build for Windows 11).
+Status: milestone 4 (test build for Windows 11).
 
 ## Try it on Windows 11
 
@@ -26,8 +26,9 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 - Tray icon: a blue あ icon in the system tray (it may be under the ^ arrow). Click it for settings: which form shows first, show all forms, context, suggestions, learning, pause, and clear learned words. Right-click to pause Tipe quickly
 
 - Themes: Night, Light, Sakura, Matcha and Ocean colours for the bubble, and your own background picture behind it (PNG, JPEG and other formats Windows can open) with an adjustable fade so the text stays readable. Choose them in the tray settings
+- Sentences: when you end a sentence with . ! or ?, the bubble shows the Japanese for each word of it, in order (a word-by-word learning aid, not a full grammatical translation). Click a line to add it after your sentence
 
-Planned next: sentence translation, online refresh, and Linux (Zorin OS).
+Planned next: online refresh, and Linux (Zorin OS).
 
 ## Layout
 

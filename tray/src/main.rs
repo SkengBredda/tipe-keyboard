@@ -82,6 +82,7 @@ mod app {
     const ID_SUGGEST: i32 = 112;
     const ID_LEARN: i32 = 113;
     const ID_PAUSE: i32 = 114;
+    const ID_SENTENCES: i32 = 115;
     const ID_COUNT: i32 = 120;
     const COUNT_TIMER: usize = 1;
     const ID_CLEAR: i32 = 121;
@@ -597,6 +598,11 @@ mod app {
                 "Learn from what I type to improve suggestions",
                 settings.learn,
             ),
+            (
+                ID_SENTENCES,
+                "Show each sentence word by word when it ends",
+                settings.sentences,
+            ),
             (ID_PAUSE, "Pause Tipe", settings.paused),
         ];
         for (id, text, on) in checks {
@@ -855,6 +861,7 @@ mod app {
             context: checked(hwnd, ID_CONTEXT),
             suggestions: checked(hwnd, ID_SUGGEST),
             learn: checked(hwnd, ID_LEARN),
+            sentences: checked(hwnd, ID_SENTENCES),
             paused: checked(hwnd, ID_PAUSE),
             history_version: old.history_version,
             theme: selected(hwnd, ID_THEME).map_or(old.theme, |i| i as u32),
@@ -925,7 +932,7 @@ mod app {
                     }
                     ID_CLEAR => clear_history(hwnd),
                     ID_KANA | ID_KANJI | ID_ROMAJI | ID_ALL_FORMS | ID_CONTEXT | ID_SUGGEST
-                    | ID_LEARN | ID_PAUSE => save_from(hwnd),
+                    | ID_LEARN | ID_SENTENCES | ID_PAUSE => save_from(hwnd),
                     _ => {}
                 }
                 LRESULT(0)

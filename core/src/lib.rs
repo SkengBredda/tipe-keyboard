@@ -7,6 +7,7 @@
 pub mod context;
 mod dict;
 pub mod romaji;
+pub mod sentence;
 pub mod suggest;
 mod tracker;
 

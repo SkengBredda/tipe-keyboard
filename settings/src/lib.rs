@@ -25,6 +25,8 @@ pub struct Settings {
     pub suggestions: bool,
     /// Learn from typed words to improve suggestions.
     pub learn: bool,
+    /// Show word-by-word Japanese when a sentence ends.
+    pub sentences: bool,
     /// Tipe shows nothing while paused.
     pub paused: bool,
     /// Bumped by the tray app when the learned history is cleared.
@@ -53,6 +55,7 @@ impl Default for Settings {
             context: true,
             suggestions: true,
             learn: true,
+            sentences: true,
             paused: false,
             history_version: 0,
             theme: 0,
@@ -122,6 +125,7 @@ mod registry {
             context: flag("Context", d.context),
             suggestions: flag("Suggestions", d.suggestions),
             learn: flag("Learn", d.learn),
+            sentences: flag("Sentences", d.sentences),
             paused: flag("Paused", d.paused),
             history_version: get("HistoryVersion").unwrap_or(0),
             theme: get("Theme").unwrap_or(d.theme),
@@ -155,6 +159,7 @@ mod registry {
             ("Context", s.context as u32),
             ("Suggestions", s.suggestions as u32),
             ("Learn", s.learn as u32),
+            ("Sentences", s.sentences as u32),
             ("Paused", s.paused as u32),
             ("HistoryVersion", s.history_version),
             ("Theme", s.theme),
