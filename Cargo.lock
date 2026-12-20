@@ -1838,6 +1838,7 @@ dependencies = [
 name = "tipe-tray"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "tipe-settings",
  "tipe-translate",
  "windows",

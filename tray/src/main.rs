@@ -16,10 +16,12 @@ fn main() {
 
 #[cfg(windows)]
 mod sentences;
+#[cfg(windows)]
+mod update;
 
 #[cfg(windows)]
 mod app {
-    use crate::sentences;
+    use crate::{sentences, update};
     use std::cell::RefCell;
 
     use tipe_settings::{FirstForm, Settings};
@@ -47,8 +49,8 @@ mod app {
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
     use windows::Win32::UI::Shell::{
-        Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
-        NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
+        Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD,
+        NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
@@ -89,6 +91,11 @@ mod app {
     const ID_SENTENCES: i32 = 115;
     const ID_MODEL_STATUS: i32 = 140;
     const ID_MODEL_GET: i32 = 141;
+    const ID_UPDATE_STATUS: i32 = 150;
+    const ID_UPDATE_CHECK: i32 = 151;
+    const ID_UPDATE_INSTALL: i32 = 152;
+    const UPDATE_TIMER: usize = 7;
+    const WM_UPDATE_FOUND: u32 = WM_APP + 3;
     const ID_COUNT: i32 = 120;
     const COUNT_TIMER: usize = 1;
     const ID_CLEAR: i32 = 121;
@@ -178,6 +185,7 @@ mod app {
                 })
             });
             add_icon();
+            let _ = SetTimer(tray, UPDATE_TIMER, 60 * 1000, None);
             if open_now {
                 open_settings();
             }
@@ -214,6 +222,22 @@ mod app {
             szTip: tooltip(tipe_settings::load().paused),
             ..Default::default()
         })
+    }
+
+    /// A Windows notification from the tray icon; clicking the icon opens settings.
+    fn notify_update() {
+        let Some(mut data) = icon_data() else { return };
+        data.uFlags |= NIF_INFO;
+        let title: Vec<u16> = "Tipe update available".encode_utf16().collect();
+        let text: Vec<u16> = "Open Tipe settings and click Install update."
+            .encode_utf16()
+            .collect();
+        data.szInfoTitle[..title.len()].copy_from_slice(&title);
+        data.szInfo[..text.len()].copy_from_slice(&text);
+        data.dwInfoFlags = NIIF_INFO;
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
+        }
     }
 
     fn add_icon() {
@@ -405,6 +429,28 @@ mod app {
                     WM_RBUTTONUP | WM_CONTEXTMENU => show_menu(hwnd),
                     _ => {}
                 }
+                LRESULT(0)
+            }
+            WM_TIMER if wparam.0 == UPDATE_TIMER => {
+                // First check a minute after start, then once a day.
+                let _ = SetTimer(hwnd, UPDATE_TIMER, 24 * 60 * 60 * 1000, None);
+                let tray = hwnd.0 as isize;
+                std::thread::spawn(move || {
+                    if update::check() && update::current() > 0 {
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(tray as *mut core::ffi::c_void),
+                                WM_UPDATE_FOUND,
+                                WPARAM(0),
+                                LPARAM(0),
+                            );
+                        }
+                    }
+                });
+                LRESULT(0)
+            }
+            WM_UPDATE_FOUND => {
+                notify_update();
                 LRESULT(0)
             }
             WM_OPEN_SETTINGS => {
@@ -647,6 +693,36 @@ mod app {
         );
         unsafe {
             let _ = EnableWindow(get, !sentences::installed());
+        }
+        y += px(38.0);
+        // Updates.
+        control(
+            hwnd,
+            static_class,
+            &update::status(),
+            WINDOW_STYLE(0),
+            ID_UPDATE_STATUS,
+            (left, y + px(2.0), width, px(40.0)),
+        );
+        y += px(42.0);
+        control(
+            hwnd,
+            button,
+            "Check for updates",
+            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP,
+            ID_UPDATE_CHECK,
+            (left, y, px(170.0), px(30.0)),
+        );
+        let install = control(
+            hwnd,
+            button,
+            "Install update",
+            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP,
+            ID_UPDATE_INSTALL,
+            (left + px(180.0), y, px(150.0), px(30.0)),
+        );
+        unsafe {
+            let _ = EnableWindow(install, update::available().is_some());
         }
         y += px(38.0);
         // Look: theme colours and a background picture.
@@ -928,6 +1004,15 @@ mod app {
     fn update_count(hwnd: HWND) {
         set_label(hwnd, ID_COUNT, &count_text());
         set_label(hwnd, ID_MODEL_STATUS, &sentences::status());
+        set_label(hwnd, ID_UPDATE_STATUS, &update::status());
+        unsafe {
+            if let Ok(b) = GetDlgItem(hwnd, ID_UPDATE_INSTALL) {
+                let _ = EnableWindow(b, update::available().is_some() && !update::busy());
+            }
+            if let Ok(b) = GetDlgItem(hwnd, ID_UPDATE_CHECK) {
+                let _ = EnableWindow(b, !update::busy());
+            }
+        }
         unsafe {
             if let Ok(get) = GetDlgItem(hwnd, ID_MODEL_GET) {
                 let _ = EnableWindow(
@@ -968,6 +1053,16 @@ mod app {
                         }
                     }
                     ID_PICK => choose_picture(hwnd),
+                    ID_UPDATE_CHECK => {
+                        std::thread::spawn(|| {
+                            update::check();
+                        });
+                        update_count(hwnd);
+                    }
+                    ID_UPDATE_INSTALL => {
+                        update::install();
+                        update_count(hwnd);
+                    }
                     ID_MODEL_GET => {
                         sentences::start_download();
                         update_count(hwnd);

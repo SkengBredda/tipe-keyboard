@@ -6,7 +6,7 @@ Status: milestone 4 (test build for Windows 11).
 
 ## Try it on Windows 11
 
-1. Open the newest green run on the [Actions page](https://github.com/SkengBredda/tipe-keyboard/actions/workflows/build.yml), download **Tipe-windows** under Artifacts (you need to be signed in to GitHub), and extract it (right-click, Extract All).
+1. Download `Tipe-windows.zip` from the [latest release](https://github.com/SkengBredda/tipe-keyboard/releases/latest) and extract it (right-click, Extract All).
 2. Double-click `Install.cmd` and allow the administrator prompt.
 3. Press **Win + Space** and pick **Tipe Japanese helper**.
 4. Close and reopen any apps that were open during the install. Then type an English word in Notepad, a browser or a chat app. The bubble shows the kana, the kanji and the romaji. Click one to put it in place of the English word.
@@ -29,7 +29,9 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 - Sentences: when you end a sentence with . ! or ?, the bubble shows the Japanese for each word of it, in order (a word-by-word learning aid, not a full grammatical translation). Click a line to add it after your sentence
 - Sentence translation: download the small offline translator (about 125 MB, once) from the tray settings, and the bubble also shows a grammatical Japanese translation of each finished sentence. It runs on your PC inside the tray app, so nothing you type is sent anywhere. It is good but not perfect
 
-Planned next: online refresh, and Linux (Zorin OS).
+- Updates: when you're online, the tray app checks once a day for a newer build and offers it in settings (Install update). Everything else works offline
+
+Planned next: Linux (Zorin OS).
 
 ## Layout
 
