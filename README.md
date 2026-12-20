@@ -2,7 +2,7 @@
 
 Tipe is a Windows input method for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese for the word you just typed. Click a line in the bubble to swap the English word for that Japanese.
 
-Status: milestone 4 (test build for Windows 11).
+Status: test builds for Windows 11. See [CHANGELOG.md](CHANGELOG.md) for what changed in each step.
 
 ## Try it on Windows 11
 

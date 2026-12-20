@@ -72,6 +72,7 @@ jobs:
           Copy-Item installer/* $out
           Copy-Item LICENSE $out
           Copy-Item THIRD-PARTY-NOTICES.md $out
+          Copy-Item CHANGELOG.md $out
           Compress-Archive -Path "$out/*" -DestinationPath dist/Tipe-windows.zip -Force
 
       - name: Test the installer scripts
@@ -102,7 +103,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: dist/Tipe-windows.zip
           make_latest: true
-          body: Automatic build of ${{ github.sha }}. Install with Install.cmd, or from Tipe's tray settings.
+          body: Automatic build of ${{ github.sha }}. What changed is in [CHANGELOG.md](https://github.com/SkengBredda/tipe-keyboard/blob/main/CHANGELOG.md). Install with Install.cmd, or from Tipe's tray settings.
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
