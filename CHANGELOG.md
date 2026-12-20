@@ -16,6 +16,7 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 
 ### Fixed
 - Two builds published in the same second could hide the newer one from **Check for updates**. Tipe now picks the highest build number, and builds publish one at a time.
+- The tray icon's tooltip says when an update is available, in case Windows holds the pop-up back (for example with Do not disturb on). Tipe also notes in %TEMP%\tipe-tray.log whether Windows accepted the pop-up.
 - After an update, the installer window closes by itself (it stays open only if something went wrong).
 
 ## Step 6: Updates when online (2026-12-20)

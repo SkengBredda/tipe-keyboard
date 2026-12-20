@@ -20,7 +20,7 @@ mod sentences;
 mod update;
 
 #[cfg(windows)]
-mod app {
+pub(crate) mod app {
     use crate::{sentences, update};
     use std::cell::RefCell;
 
@@ -207,11 +207,15 @@ mod app {
     }
 
     fn tooltip(paused: bool) -> [u16; 128] {
-        let text = if paused {
+        let mut text = if paused {
             "Tipe (paused)"
         } else {
             "Tipe Japanese helper"
-        };
+        }
+        .to_string();
+        if let Some(b) = update::available() {
+            text.push_str(&format!(" - update available (build {b})"));
+        }
         let mut tip = [0u16; 128];
         for (i, c) in text.encode_utf16().take(127).enumerate() {
             tip[i] = c;
@@ -243,8 +247,30 @@ mod app {
         data.szInfoTitle[..title.len()].copy_from_slice(&title);
         data.szInfo[..text.len()].copy_from_slice(&text);
         data.dwInfoFlags = NIIF_INFO;
-        unsafe {
-            let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
+        let ok = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool();
+        let err = unsafe { GetLastError() };
+        log(&format!(
+            "update notification: shown={ok} last_error={}",
+            err.0
+        ));
+        // The tooltip says so too, in case Windows holds notifications back (Do not disturb).
+        refresh_icon();
+    }
+
+    /// Notes for troubleshooting, in %TEMP%\tipe-tray.log.
+    pub(crate) fn log(line: &str) {
+        use std::io::Write;
+        let path = std::env::temp_dir().join("tipe-tray.log");
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let t = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let _ = writeln!(f, "{t} {line}");
         }
     }
 

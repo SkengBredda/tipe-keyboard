@@ -107,6 +107,9 @@ pub fn check() -> bool {
             .ok_or("no builds published")?;
         Ok((build > current()).then_some((build, url)))
     })();
+    if let Err(e) = &result {
+        crate::app::log(&format!("update check failed: {e}"));
+    }
     with(|s| {
         s.busy = false;
         match result {
