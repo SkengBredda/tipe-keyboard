@@ -84,6 +84,8 @@ struct Content {
     /// Width of the label column, and where the suggestions start (for a divider line).
     label_w: i32,
     divider_y: Option<i32>,
+    /// Lines too long for one row, drawn wrapped.
+    wraps: Vec<bool>,
     width: i32,
     height: i32,
 }
@@ -286,13 +288,33 @@ impl Bubble {
                     y += gap;
                 }
                 let line = &c.lines[i];
-                let ts = measure(
-                    dc,
-                    if line.big() { fonts.big } else { fonts.normal },
-                    &line.insert,
-                );
-                width = width.max(label_w + ts.cx);
-                let h = ts.cy + px(6.0);
+                let font = if line.big() { fonts.big } else { fonts.normal };
+                let ts = measure(dc, font, &line.insert);
+                // A long line (a whole sentence) wraps instead of being cut off.
+                let max_text = px(420.0) - pad * 2 - label_w;
+                let mut text_h = ts.cy;
+                let wraps = ts.cx > max_text;
+                if wraps {
+                    let mut calc = RECT {
+                        left: 0,
+                        top: 0,
+                        right: max_text,
+                        bottom: 0,
+                    };
+                    let old = SelectObject(dc, font);
+                    let mut t = wide(&line.insert);
+                    DrawTextW(
+                        dc,
+                        &mut t,
+                        &mut calc,
+                        DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT,
+                    );
+                    SelectObject(dc, old);
+                    text_h = calc.bottom.max(ts.cy);
+                }
+                c.wraps.push(wraps);
+                width = width.max(label_w + ts.cx.min(max_text));
+                let h = text_h + px(6.0);
                 c.rows.push(RECT {
                     left: pad / 2,
                     top: y,
@@ -513,12 +535,22 @@ impl Bubble {
                     right: row.right,
                     ..*row
                 };
-                draw(
-                    &line.insert,
-                    if line.big() { fonts.big } else { fonts.normal },
-                    text_c,
-                    text,
-                );
+                let font = if line.big() { fonts.big } else { fonts.normal };
+                if c.wraps.get(i).copied().unwrap_or(false) {
+                    let inset = RECT {
+                        top: text.top + (3.0 * self.scale()).round() as i32,
+                        ..text
+                    };
+                    text_at(
+                        &line.insert,
+                        font,
+                        text_c,
+                        inset,
+                        DT_LEFT | DT_WORDBREAK | DT_NOPREFIX,
+                    );
+                } else {
+                    draw(&line.insert, font, text_c, text);
+                }
             }
             if !c.footer.is_empty() {
                 text_at(

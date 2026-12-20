@@ -2002,9 +2002,9 @@ amazed	びっくり		to be surprised	v	surprised frightened astonished get start
 amazement	おどろき	驚き	surprise	n	surprise astonishment wonder
 amazement	きょうい	驚異	wonder	n	wonder miracle prodigy
 amazement	きょうがく	驚愕	astonishment	n	astonishment surprise fright shock
+amazing	すごい	凄い	amazing	a	terrible dreadful strength great skills wonderful terrific extent vast numbers awfully immensely
 amazing	かみ	神	incredible	a	god deity divinity spirit kami incredible fantastic emperor japan thunder
 amazing	おそろしい	恐ろしい	surprising	a	terrible dreadful terrifying frightening surprising startling tremendous
-amazing	すごい		amazing (e.g. of strength)	a	terrible dreadful strength great skills wonderful terrific extent vast numbers awfully immensely
 amazing	にくい	憎い	amazing	a	hateful abominable poor looking detestable fantastic admirable lovely wonderful
 amazing	すっごい		amazing (e.g. of strength)	a	terrible dreadful strength great skills wonderful terrific extent vast numbers
 amazing	やばい		terrific	a	dangerous risky awful terrible crap terrific cool crazy insane normal unhinged extreme
@@ -5690,10 +5690,10 @@ belief	しょしん	所信	belief	n	conviction opinion
 belief	かくしん	確信	conviction	n	conviction confidence
 belief	しんじょう	信条	creed	n	creed conviction article faith
 believable	もっともらしい		plausible	a	plausible solemn dignified serious
+believe	しんじる	信じる	to believe	v	place trust confide have faith
 believe	おもう	思う	to think	v	think consider reckon doing plan judge assess regard imagine suppose dream expect look forward feel state mind desire
 believe	しんずる	信ずる	to believe	v	place trust confide have faith
 believe	かんがえる	考える	to think (that)	v	think ponder contemplate reflect meditate consider bear mind allow take consideration hold view judge conclude suspect intend doing
-believe	しんじる	信じる	to believe	v	place trust confide have faith
 believe in	しんずる	信ずる	to believe	v	believe place trust confide have faith
 believe in	しんじる	信じる	to believe	v	believe place trust confide have faith
 believer	きょうと	教徒	believer	n	adherent
@@ -5994,12 +5994,12 @@ bile	たんじゅう	胆汁	bile	n	gall
 bilge	せんてい	船底	ship's bottom	n	ship bottom
 bilingual	バイリンガル		bilingual	n	
 bilking	くいにげ	食い逃げ	leaving a restaurant without paying	n	leaving restaurant without paying dine dash
+bill	かんじょう	勘定	bill (to pay)	n	calculation computation counting reckoning count check account payment settlement consideration allowance
 bill	しょうけん	証券	bond	n	bond certificate security
 bill	ほうあん	法案	bill (law)	n	law measure
 bill	かいけい	会計	bill (at a restaurant)	n	accounting finance account reckoning restaurant check accountant treasurer paymaster cashier settlement fee payment economic condition
 bill	しへい	紙幣	paper money	n	paper money note
 bill	はらい	払い	payment	n	payment account sweeping clearing away stroke writing kanji
-bill	かんじょう	勘定	bill	n	calculation computation counting reckoning count check account payment settlement consideration allowance
 bill of fare	こんだて	献立	menu	n	menu bill fare program programme schedule
 bill of sale	つけ	付け	bill	n	bill sale payment invoice tab later credit contact move direct attack enemy stone sound effect produced striking clappers
 bill strap	おびふう	帯封	bill strap	n	bill strap currency band money wrapper newspaper
@@ -6107,12 +6107,12 @@ bishop	かく	角	bishop	n	angle square cube third degree japanese chinese penta
 bisque	すやき	素焼き	unglazed pottery	n	unglazed pottery firing biscuit ware seafood grilled without seasoning
 bisque firing	すやき	素焼き	unglazed pottery	n	unglazed pottery bisque firing biscuit ware seafood grilled without seasoning
 bistable circuit	フリップフロップ		flip flop	n	flip flop bistable trigger circuit
+bit	すこし	少し	a bit	r	
 bit	いっこうに	一向に	(not) at all	r	completely absolutely totally all least earnestly intently determinedly
 bit	なんとも	何とも	(not) anything	r	really extremely terribly awfully anything all
 bit	じみ	地味	quite	r	plain simple subdued sober reserved behaviour attitude modest quiet unobtrusive quite little
 bit	ちょっと		a little	r	little slightly just minute moment briefly somewhat rather fairly pretty quite easily readily hey come excuse
 bit	ちっとも		(not) at all	r	all least slightest
-bit	すこしも	少しも	(not) at all	r	all least slightest
 bit before reaching	てまえ	手前	a bit before reaching (a location)	n	before front nearby bit reaching location side standpoint appearance face honour skill dexterity artistry ingenuity tea ceremony procedures
 bit by bit	こきざみ	小刻み	gradual	a	mincing chopping finely short repeated movements trembling stepping quickly gradual bit little
 bit more	ひとくふう	一工夫	bit more (e.g. food)	n	contrivance bit fiddling little ingenuity food
@@ -7384,8 +7384,8 @@ brim over	あふれる		to overflow	v	overflow brim flood
 brimming with	まんまん	満々	full of	a	full brimming
 brimming with	おうせい	旺盛	full of (energy, appetite, curiosity, etc.)	a	lively vigorous energetic healthy avid desire rich imagination full energy appetite curiosity brimming
 brine	しおみず	塩水	salt water	n	salt water
+bring	もってくる	持って来る	to bring	v	take along fetch get
 bring	もちこむ	持ち込む	to lodge (a complaint)	v	take carry lodge complaint file plan proposal commence negotiations state tied game vote trial
-bring	もってくる	持ってくる	to bring	v	take along fetch get
 bring	ひきだす	引き出す	to lead out (e.g. a horse from a stable)	v	pull take draw lead horse stable summon court negotiating table drag withdraw money talent potential beauty flavour extract
 bring	もたらす		to bring	v	take
 bring	まわす	回す	to move (someone or something to where its needed)	v	turn rotate spin twist gyrate pass around send hand circulate move needed transfer forward direct submit new use
@@ -7692,12 +7692,12 @@ bug	とうちょう	盗聴	interception (email)	n	interception email wiretap
 bug	とうちょうき	盗聴器	listening device	n	listening device wiretap
 buggy	ベビーカー		stroller	n	stroller pushchair
 buggy	バギー		buggy	n	all terrain vehicle quad bike dune beach stroller pushchair
+build	たてる	建てる	to build	v	construct
 build	つくる	作る	to make	v	make produce manufacture construct prepare food brew alcohol raise grow cultivate train till draw document write create artistic
 build	たいけい	体形	figure	n	figure body shape physique form somatotype biotype habitus type
 build	こっかく	骨格	skeleton	n	skeleton skeletal structure frame physique framework
 build	からだ	体	build	n	body torso trunk physique frame figure health constitution corpse dead
 build	つくり	作り	build	n	making producing manufacturing building construction make structure appearance attire physique sashimi forced smile
-build	きずく	築く	to build	v	construct erect amass fortune pile
 build across	わたす	渡す	to lay across	v	ferry across river carry traverse lay build hand pass give transfer
 build up	なす		to build up	v	build establish form become state accomplish achieve succeed change perform intend attempt try
 build up	きずきあげる	築き上げる	to build up	v	build establish reputation
@@ -7717,6 +7717,7 @@ building a castle	ちくじょう	築城	castle construction	n	castle constructi
 building a nest	えいそう	営巣	building a nest	n	building nest
 building lot	たくち	宅地	building lot	n	building lot residential land
 building material	けんざい	建材	building material	n	building material
+built	たてた	建てた	built	v	
 built	たつ	建つ	to be erected	v	erected
 built	できる		to be made	v	able position task ready completed made good permitted become intimate take somebody grow raised pregnant
 built-in	ないぞう	内蔵	internal (e.g. disk)	n	internal disk built equipped
@@ -8232,9 +8233,9 @@ cajole	まるめこむ	丸め込む	to coax	v	coax wheedle win seduce roll put b
 cajole	まるめる	丸める	to seduce	v	make round roll curl seduce explain away off fraction lump together
 cajole	おだてる		to flatter	v	flatter soft soap sweet talk instigate
 cajolery	かんげん	甘言	sweet words	n	sweet words smooth talk flattery sycophancy
+cake	ケーキ		cake	n	
 cake	かし	菓子	confectionery	n	confectionery sweets candy
 cake	あまみ	甘み	sweets	n	sweetness sugary taste sweets dessert
-cake	ケーキ		cake	n	
 cake	おかし	お菓子	confections	n	confections sweets candy
 cake flour	はくりきこ	薄力粉	cake flour	n	cake flour pastry
 cakewalk	らくしょう	楽勝	easy peasy	n	easy victory walkover peasy child play walk park
@@ -8315,6 +8316,7 @@ call to stop	よびとめる	呼び止める	to (call and) stop	v	call stop hail
 call together	よびよせる	呼び寄せる	to call	v	call summon send together
 call-up	しょうしゅう	召集	convening	n	convening calling together parliament call military service
 call-up notice	あかがみ	赤紙	draft papers	n	draft papers call notice red paper
+called	よばれる	呼ばれる	called (named)	v	
 called	もうす	申す	to say	v	say
 called	という		called	x	named says many much all every single
 called game	コールドゲーム		called game	n	called game
@@ -8640,8 +8642,8 @@ carburetter	キャブレター		carburetor	n	carburetor carburettor carburator
 carburettor	キャブレター		carburetor	n	carburetor carburator carburetter
 carcass	したい	死体	dead body	n	dead body corpse cadaver
 carcass	しがい	死骸	(dead) body	n	dead body corpse remains
+card	カード		card	n	information filing greetings congratulations western playing cards credit debit match game grouping competition tournament dough scraper spatula
 card	ふだ	札	sign	n	ticket token check receipt label tag sign plate playing charm talisman slip paper posted shrine pillars pilgrims
-card	カード		card (information, filing, etc.)	n	information filing greetings congratulations western playing cards credit debit match game grouping competition tournament dough scraper spatula
 card	はがき		memo	n	postcard memo note
 card game	カードゲーム		card game	n	card game
 cardamom	カルダモン		cardamom	n	cardamon
@@ -11230,6 +11232,7 @@ comical	コミック		comic	a	comic books comics
 comics	ぎが	戯画	caricature	n	caricature cartoon
 comics	コミックス		comics	n	
 comics	コミック		comic books	n	comic books comical
+coming	くる	来る	coming	v	
 coming	らい	来	next (year, spring, etc.)	n	next year spring since last month years
 coming	とうらい	到来	arrival	n	arrival awaited advent
 coming	いらして		coming	x	going somewhere doing
@@ -17394,10 +17397,10 @@ doughboy	だんご	団子	dango	n	dango dumpling usu sweet ball shaped object ro
 doughnut	ドーナツ		doughnut	n	donut
 dove	はと	鳩	pigeon	n	pigeon
 dow-jones average	ダウへいきんかぶか	ダウ平均株価	Dow-Jones average (New York Stock Exchange)	n	dow jones average new york stock exchange
+down	した	下	down	r	below under younger daughter bottom beneath underneath just after right inferiority inferior junior trade preliminary preparatory
 down	はね	羽根	feather	n	feather plume wing blade fan propeller shuttlecock badminton hanetsuki arrow feathers
 down	け	毛	down	n	hair fur wool plumage feathers
 down	うもう	羽毛	feathers	n	feathers plumage
-down	した	下	below	n	below under younger daughter bottom beneath underneath just after right inferiority inferior junior trade preliminary preparatory
 down	ブルー		sad	a	blue colour color sad dumps
 down payment	あたまきん	頭金	down payment	n	payment deposit
 down's syndrome	モンゴリズム		mongolism	n	mongolism syndrome
@@ -24414,9 +24417,9 @@ fulfillment	じょうじゅ	成就	fulfillment	n	fulfilment realization realisat
 fulfillment	かんすい	完遂	successful execution	n	successful execution accomplishment completion carrying through
 fulfilment	りこう	履行	performance (of a duty)	n	performance duty fulfillment promise execution contract discharge implementation
 fulfilment	じょうじゅ	成就	fulfillment	n	fulfillment realization realisation completion
+full	いっぱい	一杯	full	a	amount necessary fill container cupful spoonful drink usu alcoholic squid octopus crab boat fully capacity lot much all
 full	くわしい	詳しい	detailed	a	detailed minute knowing well knowledgeable acquainted informed familiar
 full	つまる	詰まる	to be packed (with)	v	packed space schedule blocked road pipe nose clogged plugged shorten width interval shrink shirt word form narrow loss
-full	いっぱい	一杯	full	a	amount necessary fill container cupful spoonful drink usu alcoholic squid octopus crab boat fully capacity lot much all
 full	まんぱい	満杯	full	n	
 full	みちる	満ちる	to be full	v	wax moon rise tide mature expire
 full	ぜんぷく	全幅	full	n	wholehearted utmost all every overall width
@@ -25130,12 +25133,12 @@ gesture	てぶり	手振り	(hand) gesture	n	hand movement
 gesture	ジェスチャー		gesture	n	charades game
 gesture	しょさ	所作	movements	n	conduct behaviour movements carriage performance stage dance acting kabuki play
 gesture to	まねく	招く	to beckon	v	invite ask beckon wave gesture call send summon bring cause incur lead result
+get	もらう	貰う	to get, receive	v	
 get	うける	受ける	to receive	v	receive catch ball struck wind waves sunlight sustain damage incur loss suffer injury feel influence undergo surgery take
 get	うけとる	受け取る	to receive	v	receive accept take interpret understand
 get	とる	取る	to get	v	take pick grab catch pass hand give obtain acquire win receive earn vacation adopt method proposal measure attitude
 get	なる		to become	v	become grow reach attain result prove consist composed succeed complete change exchanged play role promoted
 get	せっする	接する	to receive (news)	v	touch come contact border adjoin adjacent close receive visitor attend serve take care look after act towards deal
-get	うる	得る	to get	v	able can acquire obtain procure earn win gain secure attain
 get a fright	あせる	焦る	to get a fright	v	hurry impatient anxious fret get fright panic flustered startled
 get a life	いいかげんにしろ	いい加減にしろ	that's enough!	x	enough cut get life
 get absorbed in	こる	凝る	to get absorbed in	v	become stiff muscles get absorbed develop passion devote obsessed hooked elaborate intricate exquisite particular pay great attention
@@ -25801,6 +25804,7 @@ goes without saying	いうまでもない	言うまでもない	goes without say
 gofer	つかいはしり	使い走り	errand boy	n	running errands else errand boy dogsbody
 goggles	ゴーグル		goggles	n	
 goggling	キョロキョロ		(looking around) restlessly	r	looking around restlessly all
+going	いく	行く	going	v	
 going	いらして		coming	x	coming somewhere doing
 going	しっけい	失敬	leaving	n	rudeness impoliteness disrespect impertinence leaving way saying goodbye taking without permission stealing pinching pilfering apologies must now long
 going abreast	へいこう	並行	going side-by-side	n	going side abreast running concurrently occurring same time keeping pace
@@ -29097,9 +29101,9 @@ hound	くいさがる	食い下がる	to hound	v	hang cling keep after refuse ba
 hound	りょうけん	猟犬	hound	n	hunting dog gun
 hound	つめよる	詰め寄る	to press (e.g. for an answer)	v	draw near closer press answer
 hounding	ついきゅう	追及	investigation (e.g. into someone's guilt)	n	investigation guilt questioning pressing pinning catching overtaking
+hour	じかん	時間	hour	n	time period class lesson
 hour	とき	時	time	n	time moment occasion case chance opportunity season times age day tense
 hour	じこく	時刻	time	n	time favourable opportunity chance
-hour	じかん	時間	hour	n	time period class lesson
 hour	じ	時	hour	n	clock specified time during
 hour	じぶん	時分	time	r	time season year
 hour	アワー		hour	n	
@@ -32465,11 +32469,11 @@ isotope	アイソトープ		isotope	n
 israel	イスラエル		Israel	n	
 issuance	こうふ	交付	delivery	n	delivery handing granting
 issuance	はっきゅう	発給	issuance (e.g. of a passport)	n	passport issuing
+issue	もんだい	問題	issue, problem	n	question test problem societal political subject research case matter doubt public discussion controversy trouble inconvenience difficulty
 issue	はっこう	発行	publication	n	publication journal newspaper banknotes bonds passport raising event software
 issue	かだい	課題	subject	n	subject theme matter homework assignment task challenge problem question
 issue	かんこう	刊行	publication	n	publication
 issue	しょうはい	勝敗	victory or defeat	n	victory defeat battle outcome
-issue	もんだい	問題	problem (e.g. societal, political)	n	question test problem societal political subject research case matter doubt public discussion controversy trouble inconvenience difficulty
 issue	あんけん	案件	matter (to discuss)	n	matter discuss item agenda topic court case
 issuer	はっこうしゃ	発行者	issuer	n	publisher
 issuing	はっきゅう	発給	issuance (e.g. of a passport)	n	issuance passport
@@ -33524,6 +33528,7 @@ knowledgeable	くわしい	詳しい	knowing very well	a	detailed full minute kn
 knowledgeable	つよい	強い	good (at)	a	strong potent competent domineering tough brawny powerful healthy rugged good skilled able handle know deal durable against resistant
 knowledgeable person	ゆうしきしゃ	有識者	expert	n	expert knowledgeable person authority subject
 knowledgeable person	すずめ	雀	talkative person	n	tree sparrow passer montanus talkative person knowledgeable
+known	しられる	知られる	known	v	
 known	わかる		to become clear	v	understand comprehend grasp see get follow become clear discovered realized realised found know think too
 known	しれる	知れる	to be known	v	become come light discovered understood obviously amount much seem trivial evident obvious without saying intense worry hope extremely
 knows no bounds	きわまりない	極まりない	extremely	a	extremely extreme knows bounds rudeness unparalleled boundless universe ocean limitless
@@ -34866,8 +34871,8 @@ liberia	リベリア		Liberia	n
 liberty	じゆう	自由	freedom	a	freedom
 liberty	リバティー		liberty	n	
 librarian	ししょ	司書	librarian	n	
-library	ぶんこ	文庫	library	n	book collection paperback
 library	としょかん	図書館	library	n	
+library	ぶんこ	文庫	library	n	book collection paperback
 library	しょぼう	書房	study	n	study bookstore bookshop publishing company
 library	しょさい	書斎	study	n	study den home office reading room
 library	ぞうしょ	蔵書	collection of books	n	collection books personal
@@ -35367,10 +35372,10 @@ litigation	そしょう	訴訟	litigation	n	lawsuit
 litmus test	しきんせき	試金石	touchstone (e.g. of success)	n	touchstone lydian stone success test litmus
 litre	リットル		litre	n	
 litter	たんか	担架	stretcher	n	stretcher medical gurney
+little	ちいさい	小さい	little, small	a	small tiny slight below average degree amount minor low sound soft voice unimportant petty insignificant trifling trivial young
 little	すこし	少し	small quantity	r	small quantity few while short distance
 little	たしょう	多少	a little	r	somewhat slightly degree extent amount quantity number
 little	なんだか		(a) little	r	somewhat somehow
-little	ちいさい	小さい	small	a	small tiny slight below average degree amount minor low sound soft voice unimportant petty insignificant trifling trivial young
 little	すくない	少ない	few	a	few scarce insufficient seldom
 little	じゃっかん	若干	some	n	few number bit somewhat certain extent many lot
 little bird	ことり	小鳥	small bird	n	small bird little
@@ -36036,12 +36041,12 @@ lost property	おとしもの	落とし物	lost property	n	lost property dropped
 lost property	いひん	遺品	lost item	n	things left deceased inherited item estate memento keepsake lost property
 lost property	いしつぶつ	遺失物	lost article	n	lost article property
 lost territory	しっち	失地	lost territory	n	lost territory
+lot	たくさん	沢山	a lot	r	lots plenty many large number much great deal good enough sufficient too
 lot	とち	土地	plot of land	n	plot land soil locality region place
 lot	れんちゅう	連中	company	n	company bunch gang pack guys group troupe musicians
 lot	しきち	敷地	site	n	site plot grounds
 lot	うんめい	運命	fate	n	fate destiny
 lot	だいぶ		considerably	r	considerably greatly
-lot	じゃっかん	若干	many	r	few number little bit somewhat certain extent many
 lot of	おおいに	大いに	very	r	much greatly lot
 lot of	なん	何	many	n	many lot several few
 lotion	ローション		lotion	n	sexual lubricant
@@ -36517,12 +36522,12 @@ mailbox	ポスト		postbox	n	postbox mail box pillar post position goalpost cold
 mailing	ゆうそう	郵送	mailing	n	posting
 mailing	とうかん	投函	mailing	n	posting
 mailman	ひきゃく	飛脚	express messenger	n	express messenger postman courier
+main	おも	主	main	a	chief principal important secondary supporting role kyogen
 main	しゅよう	主要	chief	a	chief principal major
 main	しょうめん	正面	front	n	front frontage facade
 main	しゅたる	主たる	main	a	principal major
 main	めぬき	目抜き	principal	n	principal important fashionable
 main	メイン		main	n	principal dish course part
-main	おも	主	chief	a	chief principal important secondary supporting role kyogen
 main action	ほんそ	本訴	original suit	n	original suit main lawsuit action
 main armament	しゅほう	主砲	main battery	n	main battery armament
 main attraction	みどころ	見どころ	point worthy of note	n	point worthy note highlight high main attraction thing good prospects future promise
@@ -37598,12 +37603,12 @@ meal	しょく	食	meal	n	food foodstuff eating appetite
 meal ticket	しょっけん	食券	meal ticket	n	meal ticket
 meals	まかない	賄い	boarding	n	boarding board catering cook
 mealtime	しょくじどき	食事時	mealtime	n	
+mean	いみする	意味する	to mean	v	
 mean	へいきん	平均	average	n	average balance equilibrium
 mean	ひれつ	卑劣	mean	a	contemptible despicable dirty foul cowardly base
 mean	ぶきよう	不器用	mean	a	clumsy awkward unskillfulness lack ability tactless socially gauche cowardly base
 mean	ずるい		miserly	a	sly cunning sneaky crafty unfair dishonest miserly stingy
 mean	しゅうあく	醜悪	ugly	a	ugly unsightly hideous repulsive disgraceful
-mean	ひきょう	卑怯	unfair	a	cowardly craven unfair sneaky dirty dastardly
 mean mischief	わるさ	悪さ	badness	n	badness mean mischief
 mean person	こびと	小人	narrow-minded person	n	child small person dwarf midget narrow minded mean
 mean point	へいきんてん	平均点	average mark	n	average mark mean point
@@ -38602,6 +38607,7 @@ minute particle	びりゅうし	微粒子	corpuscle	n	corpuscle minute particle 
 minutely	こまかく	細かく	minutely	r	finely
 minutely	こまごま	細々	minutely	r	detail particular attention
 minutely	ちくいち	逐一	one by one	r	detail
+minutes	ふん	分	minutes	n	
 minutes	きろく	記録	record	n	record document sports results score set show result reach value
 minutes	ぎじろく	議事録	record of proceedings	n	record proceedings
 minutes	ふんかん	分間	minutes (period of)	n	period
@@ -39216,12 +39222,12 @@ moratorium	モラトリアム		moratorium	n	period grace extension time make pay
 morbid	ふけんぜん	不健全	morbid	a	unhealthful insalubrious
 morbid	びょうてき	病的	pathological	a	pathological unhealthy diseased unwholesome abnormal
 morbid fear	きょうふしょう	恐怖症	phobia	n	phobia morbid fear
+more	もっと		more	r	even longer further
 more	いちだん	一段	more	r	much still all step rung level rank paragraph passage ichidan verb conjugation
 more	なお		more	r	still yet greater further like furthermore addition moreover note
 more	いま	今	another	r	now present time just soon immediately another
 more	まし		more	n	better preferable less objectionable least worst increase extra growth
 more	こえる	越える	to exceed	v	cross pass through beyond past exceed surpass
-more	もっと		(some) more	r	even longer further
 more and more	さらに		furthermore	r	furthermore again after all moreover even
 more and more	いよいよ		more and more	r	all increasingly last finally beyond doubt moment worst possible time
 more and more	たた	多々	very much	r	much many
@@ -42059,12 +42065,13 @@ oil-producing countries	さんゆこく	産油国	oil-producing countries (natio
 oiling	きゅうゆ	給油	lubricating (a machine)	n	refueling car plane lubricating machine
 oils	あぶらえのぐ	油絵の具	oil paints	n	oil paints colors colours
 oily	あぶらっこい		greasy	a	greasy fatty
+ok	オーケー		OK	x	
 ok	じゅんちょう	順調	favourable	a	favourable favorable doing well all right
 ok	りょうかい	了解	OK	x	comprehension consent understanding agreement roger two way radio
 ok	けっこう	結構	well enough	a	splendid nice wonderful delicious sweet sufficient fine sense implication thank you well enough tolerable quite reasonably fairly tolerably
 ok	オッケー	ＯＫ	OK	x	okay
 ok	よろしい		good	a	good all right fine well will may can
-ok	へいき	平気	all right	a	coolness calmness composure unconcern all right fine okay
+okay	オーケー		OK	x	
 okay	オッケー	ＯＫ	OK	x	
 okay	へいき	平気	all right	a	coolness calmness composure unconcern all right fine
 okay	はい		understood	x	yes correct understood see present here pardon come again now you giddy giddap
@@ -44038,8 +44045,8 @@ paddy field	たんぼ	田んぼ	paddy field	n	paddy field farm
 padlock	じょう	錠	lock	n	lock tablet lozenge pill
 paean	さんか	賛歌	song of praise	n	song praise eulogy hymn
 pagan	いきょうと	異教徒	pagan	n	heretic heathen
-page	らん	欄	section (e.g. in a newspaper)	n	section newspaper column field form web blank handrail railing banister balustrade
 page	ページ		page	n	
+page	らん	欄	section (e.g. in a newspaper)	n	section newspaper column field form web blank handrail railing banister balustrade
 page three	さんめん	三面	three sides	n	three sides faces page newspaper
 pageant	やがいげき	野外劇	pageant	n	
 pager	ポケットベル		pager	n	beeper
@@ -45635,12 +45642,12 @@ piano	ピアノ		piano	n
 piano tuner	ちょうりつし	調律師	piano tuner	n	piano tuner
 piazza	ひろば	広場	public square	n	public square plaza forum open space clearing
 picasso	ピカソ		Picasso	n	
+pick	えらぶ	選ぶ	to pick	v	
 pick	こうほ	候補	candidate	n	candidate contender prospect choice list candidacy candidature nomination
 pick	せいえい	精鋭	elite	a	elite best cream crop
 pick	つめ	爪	plectrum	n	nail fingernail toenail claw talon hoof plectrum hook clasp
 pick	つむ	摘む	to pick	v	pluck snip cut nip trim
 pick	しかける	仕掛ける	to challenge	v	start begin commence challenge fight make war draw reaction set traps plant explosives lay mines meld call
-pick	とる	採る	to pick (e.g. flowers)	v	adopt method proposal take measure course action decide flowers gather mushrooms catch insects extract juice sample assume attitude
 pick a quarrel	からむ	絡む	to pick a quarrel	v	entangle entwine pick quarrel find fault involved influenced develop connection
 pick apart	つきくずす	突き崩す	to refute	v	knock tear level raze crush enemy throw confusion refute pick apart undermine
 pick at	つつく		to peck at (one's food)	v	poke repeatedly lightly nudge peck food pick faults egg put
@@ -46426,8 +46433,8 @@ pointless	しかたない	仕方ない	it's no use (doing)	a	there other way can
 pointless	しょうがない		it's no use (doing)	a	there other way cannot helped unavoidable inevitable nothing can having choice use doing useless good insufficient enough hopeless
 pointlessness	むだ	徒	futility	a	futility waste uselessness idleness
 pointlessness	くうきょ	空虚	inanity	a	emptiness hollowness vacancy void inanity meaninglessness
+points	てん	点	points	n	dot spot point speck mark exam grade score game goal run geometry aspect matter detail part respect way
 points	てんすう	点数	marks	n	marks score grade runs baseball number items articles
-points	てん	点	mark (in an exam, etc.)	n	dot spot point speck mark exam grade score game goal run geometry aspect matter detail part respect way
 points	ポイント		points (of a railway)	n	point railway switch
 points deducted	げんてん	減点	points deducted	n	subtracting points deducted
 points made	とくてん	得点	scoring	n	scoring score points made marks obtained goals runs
@@ -48974,8 +48981,8 @@ pushing from behind	あとおし	後押し	pushing from behind (a cart, etc.)	n	
 pushing something out	おしだし	押し出し	pushing something out	n	pushing extrusion presence appearance run walked opponent pressing hands against them
 pushy	ごういん	強引	overbearing	a	overbearing coercive forcible high handed
 pushy	ですぎる	出すぎる	to be too forward	v	stick too much protrude far strong tea forward assertive obtrusive
-put	あずける	預ける	to leave (in someone's keeping)	v	leave keeping care place custody entrust deposit charge matter hands let decide lean weight
 put	おく	置く	to put	v	place leave behind establish organization facility position set appoint certain hire employ trust faith bear mind tool pen
+put	あずける	預ける	to leave (in someone's keeping)	v	leave keeping care place custody entrust deposit charge matter hands let decide lean weight
 put	やる		to put	v	undertake perform play game study send dispatch despatch move turn head glance give equal lower status let have
 put	ひきあてる	引き当てる	to apply	v	draw winning ticket apply compare position
 put against	あてる	当てる	to apply (e.g. patch)	v	hit expose apply patch put against hold allot call class guess answer make lottery
@@ -49854,12 +49861,12 @@ ready-made goods	きせいひん	既製品	ready-made goods	n	ready made goods o
 ready-to-wear clothing	プレタポルテ		ready-made clothing	n	ready made clothing wear
 reaffirmation	さいかくにん	再確認	reaffirmation	n	reconfirmation revalidation
 reagent	しやく	試薬	reagent	n	
+real	ほんとう	本当	real	a	truth reality actuality fact proper right correct official genuine authentic natural veritable
 real	ほんかくてき	本格的	genuine	a	genuine regular normal typical standard orthodox full scale blown all fledged professional
 real	じっしつてき	実質的	substantial	a	substantial opposed nominal
 real	しんの	真の	true	a	true genuine proper utter
 real	じっせい	実勢	actual	n	actual true
 real	じっしつ	実質	real (in economics, vs. nominal, e.g. real interest rate)	n	substance essence economics nominal interest rate substantive substantial essential tangible
-real	ほんとう	本当	genuine	a	truth reality actuality fact proper right correct official genuine authentic natural veritable
 real ability	じりき	地力	one's own potential	n	own potential real ability strength
 real condition	じつじょう	実情	real condition	n	real condition actual circumstances state affairs
 real condition	じっきょう	実況	actual state (of things)	n	actual state things real condition scene live reporting coverage broadcasting let play
@@ -50100,6 +50107,7 @@ receiving an order	じゅちゅう	受注	accepting an order	n	accepting order r
 receiving in advance	さきどり	先取り	receiving in advance (e.g. wages, interest)	n	receiving advance wages interest taking before others anticipation ahead times prefetch anticipatory completion finishing another sentence
 receiving no awards	むかん	無冠	having no championship wins	n	uncrowned without rank having championship wins receiving major awards
 receiving payments	じゅきゅう	受給	receiving payments (pension, ration)	n	receiving payments pension ration
+recent	さいきん	最近	recent	a	
 recent	あたらしい	新しい	new	a	new novel fresh latest date modern
 recent	なまなましい	生々しい	fresh (blood, scar, etc.)	a	vivid memory description fresh graphic raw true life first hand experience blood scar still new just occurred
 recent epoch	げんせい	現世	recent epoch (i.e. the Holocene epoch)	n	present world age transient life recent epoch holocene
@@ -53701,6 +53709,7 @@ saying in unison	しょうわ	唱和	cheering in chorus	n	cheering chorus saying
 saying strange things	でんぱ	電波	saying strange things	a	radio wave reception signal saying strange things
 saying too much	かごん	過言	exaggeration	n	exaggeration overstatement saying too much misstatement slip tongue gaffe
 sayings	ごろく	語録	analects	n	analects
+says	いう	言う	says	v	
 says	いわく	曰く	according to ...	r	pretext history past story according
 scabbard	さや		scabbard	n	sheath cap pen brush case sleeve margin between two prices spread markup commission enclosure outer fence
 scabbard	しつ	室	scabbard	n	room wife high rank chinese encampment constellation mansions
@@ -54947,6 +54956,7 @@ sensor	センサー		sensor	n
 sensual	にくたいてき	肉体的	sexual	a	bodily physical corporeal sexual flesh
 sensuality	かんのう	官能	sensuality	n	senses carnality
 sensuous	かんかくてき	感覚的	sensible	a	sensible intuitive
+sent	おくる	送る	sent	v	
 sent	はつ	発	sending	n	departure departing time sending engine counter gunshots bursts gas bullets bombs blows punches
 sentence	けい	刑	penalty	n	penalty punishment
 sentence	く	句	section (i.e. of text)	n	section text passage paragraph phrase verse mora japanese poetry characters chinese haiku first morae renga maxim saying idiom
@@ -55121,6 +55131,7 @@ service industry	サービスぎょう	サービス業	service industry	n	servic
 service line	ひきこみせん	引き込み線	(railway) siding	n	railway siding service line wire
 service sector	サービスぎょう	サービス業	service industry	n	service industry sector
 service wire	ひきこみせん	引き込み線	(railway) siding	n	railway siding service line wire
+services	サービス		services	n	
 services	こうけん	貢献	contribution (furthering a goal or cause)	n	contribution furthering goal cause
 services	こうろう	功労	meritorious deed	n	meritorious deed
 services	あっせん	斡旋	kind offices	n	kind offices through good influence intercession mediation
@@ -58198,6 +58209,7 @@ spend recklessly	ばらまく		to distribute widely (e.g. leaflets)	v	scatter di
 spending	ひしょう	費消	spending	n	consumption misappropriation embezzlement
 spending money	こづかい	小遣い	pocket money	n	pocket money spending pin allowance
 spendthrift	つかいて	使い手	prodigal	n	user consumer employer master swordsmanship prodigal
+spent	つかう	使う	spent	v	
 spent	しようずみ	使用済み	used (ticket, stamp, etc.)	n	used ticket stamp fuel battery
 sperm	せいし	精子	sperm	n	
 spewing	ふんしゅつ	噴出	spewing	n	gushing spouting eruption effusion
@@ -59008,12 +59020,12 @@ static	せいてき	静的	static	a
 static electricity	せいでんき	静電気	static electricity	n	static electricity
 stating clearly	めいぶんか	明文化	stipulation	n	stipulation stating clearly documenting writing explicitly
 stating explicitly	めいぶんか	明文化	stipulation	n	stipulation stating clearly documenting writing explicitly
+station	えき	駅	(train) station	n	
 station	ぼくじょう	牧場	farm (livestock)	n	farm livestock stock ranch pasture meadow grazing land
 station	えきとう	駅頭	station	n	
 station	くばる	配る	to allot	v	distribute hand deliver deal serve allot allocate place staff soldiers
 station	ていりゅうじょ	停留所	stop (bus, tram, etc.)	n	stop bus tram stopping place
 station	つめしょ	詰め所	station	n	office guardroom
-station	ステーション		station	n	
 station attendant	えきいん	駅員	(train) station attendant	n	train station attendant employee staff
 station building	えきしゃ	駅舎	station building	n	station building
 station employee	しょいん	署員	staff member	n	staff member station employee official
@@ -59579,12 +59591,12 @@ stormy sea	あらうみ	荒海	rough sea	n	rough sea stormy
 stormy seas	あらなみ	荒波	raging waves	n	raging waves stormy seas hardships troubles adversities
 stormy weather	あれ	荒れ	stormy weather	n	stormy weather tempest chaps skin
 stormy weather	こうてん	荒天	stormy weather	n	stormy weather
+story	はなし	話	story	n	
 story	しょうせつ	小説	novel	n	novel short
 story	ものがたり	物語	tale	n	tale legend
 story	かい	階	storey	n	storey floor stairs stage chronostratigraphy counter storeys floors building
 story	こうだん	講談	storytelling (of war chronicles, revenge tales, etc.) with highly dramatic delivery	n	storytelling war chronicles revenge tales highly dramatic delivery
 story	おはなし	お話	story	n	tale talk discussion
-story	かたりぐさ	語り草	story	n	topic everyone lips stuff legend
 story book	さっし	冊子	book	n	book booklet story pamphlet notebook
 storyboard	コンテ		continuity (esp. in film-making)	n	continuity film making script cont sticks crayons comt cheese
 storyline	ストーリー		plot	n	story tale legend plot
@@ -61612,6 +61624,7 @@ take-away	テイクアウト		take-out	n	take away carry
 take-out	もちかえり	持ち帰り	takeout (i.e. food)	n	takeout food take takeaway away
 take-out	テイクアウト		take-out	n	take away carry
 takeaway	もちかえり	持ち帰り	takeout (i.e. food)	n	takeout food take away
+taken	とる	取る	taken	v	
 taken	ふさがる		to be occupied	v	closed blocked healed wound shut clogged plugged occupied accommodation
 taken aback	めんくらう	面食らう	to be confused	v	confused bewildered taken aback
 taken by mouth	けいこう	経口	taken by mouth	n	taken mouth oral
@@ -62125,12 +62138,12 @@ television program	テレビばんぐみ	テレビ番組	television program	n	te
 television series	ドラマ		(non-documentary) television series	n	non documentary television series drama teledrama play dramatic incident spectacle tragedy
 television station	テレビきょく	テレビ局	television station	n	television station
 telex	テレックス		telex	n	teletypewriter exchange
+tell	いう	言う	to tell, say	v	
 tell	きかす	聞かす	to let (someone) hear	v	let hear story inform make listen understand drum grip skilful singing storytelling hold enchanted
 tell	ものがたる	物語る	to tell	v	indicate
 tell	しめす	示す	to (take out and) show	v	take show demonstrate exemplify make apparent point finger clock hand needle indicate represent signify display
 tell	かたる	語る	to talk about	v	talk speak narrate recite chant indicate show
 tell	つげる	告げる	to tell	v	inform announce indicate signal mark
-tell	もうしあげる	申し上げる	to say	v	say state express offer extend greetings congratulations
 tell apart	みわける	見分ける	to distinguish	v	distinguish recognize recognise tell apart differentiate
 tell in advance	ことわる	断る	to inform	v	refuse reject dismiss turn decline inform give notice tell advance ask leave excuse
 tell on	いいつける	言い付ける	to tell on (someone)	v	tell order charge direct tattle report often say
@@ -63518,6 +63531,7 @@ tokyo government office	とちょう	都庁	Tokyo Government Office	n	tokyo gove
 tokyo metropolitan assembly	とかい	都会	Tokyo Metropolitan Assembly	n	city tokyo metropolitan assembly
 tokyo stock exchange	とうきょうしょうけんとりひきじょ	東京証券取引所	Tokyo Stock Exchange	n	tokyo stock exchange tse
 tokyo style	えどまえ	江戸前	Tokyo style	n	tokyo style
+told	いった	言った	told, said	v	
 told	うけたまわる	承る	to hear	v	hear know receive order undertake comply take reservation
 told	うかがう	伺う	to ask	v	ask inquire hear implore god oracle seek direction your superior visit speak large crowd theatre
 tolerable	けっこう	結構	well enough	a	splendid nice wonderful delicious sweet sufficient fine sense implication thank you well enough quite reasonably fairly tolerably construction
@@ -64654,18 +64668,19 @@ truth	じじつ	事実	fact	r	fact reality
 truth	じつ	実	truth	n	reality sincerity honesty fidelity content substance good result
 truth	しんり	真理	truth	n	
 truth or falsehood	しんぎ	真偽	truth or falsehood	n	truth falsehood genuineness authenticity veracity
+try	ためす	試す	to try	v	
 try	つとめる	努める	to endeavor (endeavour)	v	endeavor endeavour strive make effort exert diligent committed doing
 try	こころみる	試みる	to try	v	attempt have
 try	こころがける	心掛ける	to keep in mind	v	keep mind bear aim endeavor endeavour
 try	トライ		try	n	attempt rugby
 try	さばく	裁く	to judge	v	judge decide sit judgement
-try	チャレンジ		taking on (a challenge)	n	taking challenge attempt tackling challenging contest
 try for	めざす	目指す	to aim at (for, to do, to become)	v	aim become try have eye toward head
 try out	ためす	試す	to attempt	v	attempt test try
 try to	ごらん		(please) try to	x	please try look seeing looking watching
 try to	とする		to try to ...	v	try decide take treat regard use suppose case assume think make change feel after sound symbolism psychological experience
 try to	ごらんになる	ご覧になる	to try to	v	see look watch try
 try to	ようにする		(following a verb) to be sure to	v	following verb sure make try
+trying	ためす	試す	trying	v	
 trying	ししょく	試食	sampling food	n	sampling food tasting
 trying	せつない	切ない	painful	a	painful heartrending oppressive suffocating miserable
 trying on clothes	しちゃく	試着	trying on clothes	n	trying clothes
@@ -67471,7 +67486,7 @@ want	ふじゆう	不自由	poverty	a	discomfort inconvenience poverty destituti
 want	けつぼう	欠乏	want	n	shortage famine
 want to	たがる		to (seem) eager to	v	seem eager want anxious
 want to do	したい		want to do	a	want
-wanted	ほしい	欲しい	wanted	a	wished need desired want you
+wanted	ほしい	欲しい	wanted	v	wished need desired want you
 wanted	いる		to be needed	v	needed
 wanted person	たずねびと	尋ね人	missing person	n	missing person wanted
 wanting for questioning	しめいてはい	指名手配	(the police) wanting (someone) for questioning	n	police wanting questioning having wanted list
@@ -67664,6 +67679,7 @@ watcher	けんぶつ	見物	sightseer	n	sightseeing watching viewing sightseer s
 watchful	ようじんぶかい	用心深い	careful	a	careful cautious wary vigilant prudent
 watchful	ちゅういぶかい	注意深い	attentive	a	attentive cautious careful
 watchful waiting	せいかん	静観	watchful waiting	n	watchful waiting careful supervision
+watching	みる	見る	watching	v	
 watching	かんし	監視	monitoring	n	monitoring observation surveillance guarding supervision lookout
 watching	けんぶつ	見物	sightseeing	n	sightseeing viewing sightseer watcher spectator
 watching	かんさつ	観察	observation	n	observation survey
@@ -69582,12 +69598,12 @@ yearning	あこがれ	憧れ	yearning	n	longing aspiration adoration admiration
 yearning	せつぼう	切望	earnest desire	n	earnest desire eager hope longing hankering
 yearning	しぼ	思慕	yearning	n	longing deep affection
 yearning	どうけい	憧憬	longing	n	longing aspiration adoration
+years	ねん	年	years	n	
 years	ねんれい	年齢	age	n	age
 years	さいげつ	歳月	time	r	time
 years	とし	年	age	n	year age past prime old
 years	ねんぱい	年配	elderly	n	elderly age
 years	しゅんじゅう	春秋	years	n	spring autumn fall age annals chronicles chunqiu
-years	つきひ	月日	time	n	time days life moon sun
 years gone by	おうねん	往年	years gone by	n	years gone earlier former past
 years later	ねんご	年後	years later	r	years later
 years of experience	こうら	甲羅	years of experience	n	shell crab tortoise carapace plastron person back years experience

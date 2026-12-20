@@ -28,7 +28,7 @@ use crate::bubble::{Bubble, Kind, Line};
 use crate::com::OBJECTS;
 
 /// How many characters before the cursor Tipe reads to find the current word and its sentence.
-const LOOK_BACK: i32 = 120;
+const LOOK_BACK: i32 = 400;
 const TF_INVALID_COOKIE: u32 = u32::MAX;
 
 fn dictionary() -> &'static Dictionary {
@@ -260,8 +260,17 @@ impl ITfTextEditSink_Impl for TextService_Impl {
                 self.show(ctx, found, &settings)
             }
             None => {
-                self.state.borrow_mut().pending = None;
-                match settings.sentences.then(|| read_sentence(ctx, ec)).flatten() {
+                let pending = self.state.borrow_mut().pending.take();
+                let ended = read_sentence(ctx, ec);
+                // A word finished by a full stop rather than a space is learned too.
+                if let (Some((p, w)), Some((sentence, _))) = (pending, &ended) {
+                    let last = sentence.rsplit(' ').next().unwrap_or("").to_lowercase();
+                    if w == last && settings.learn {
+                        learning(&settings).suggester.learn(&p, &w);
+                        append_history(&p, &w);
+                    }
+                }
+                match ended.filter(|_| settings.sentences) {
                     Some((sentence, rect)) => self.show_sentence(ctx, &sentence, rect, &settings),
                     None => self.hide(),
                 }

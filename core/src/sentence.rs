@@ -103,6 +103,15 @@ mod tests {
         assert_eq!(en, ["i", "want", "eat", "cake"]);
         assert_eq!(g[0].entry.kanji, "私");
         assert_eq!(g[2].entry.kanji, "食べる");
+        assert_eq!(g[3].entry.kana, "ケーキ");
+        let g = gloss(&d, "My mother took me to the station and the library", true);
+        let jp: Vec<&str> = g.iter().map(|p| p.entry.kana).collect();
+        assert!(jp.contains(&"えき") && jp.contains(&"としょかん"), "{jp:?}");
+        assert!(
+            g.iter()
+                .any(|p| p.english == "took" && p.entry.kana == "とる"),
+            "{g:?}"
+        );
     }
 
     #[test]
