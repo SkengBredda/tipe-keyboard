@@ -28,6 +28,32 @@ jobs:
       - name: Build 32-bit DLL
         run: cargo build --release -p tipe-windows --target i686-pc-windows-msvc
 
+      - name: Check DLL exports
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          foreach ($dll in 'target/x86_64-pc-windows-msvc/release/tipe.dll', 'target/i686-pc-windows-msvc/release/tipe.dll') {
+            $exports = & $dumpbin /exports $dll | Out-String
+            foreach ($name in 'DllGetClassObject', 'DllCanUnloadNow', 'DllRegisterServer', 'DllUnregisterServer', 'EnableForUser', 'DisableForUser') {
+              if ($exports -notmatch "\b$name\b") { throw "$dll is missing export $name" }
+            }
+          }
+
+      - name: Register and unregister (smoke test)
+        shell: pwsh
+        run: |
+          $dll = (Resolve-Path target/x86_64-pc-windows-msvc/release/tipe.dll).Path
+          $p = Start-Process "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/s', "`"$dll`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "regsvr32 failed: $($p.ExitCode)" }
+          $clsid = '{F645E325-C0CE-472F-9813-7D97D594E1AB}'
+          if (-not (Test-Path "Registry::HKEY_CLASSES_ROOT\CLSID\$clsid\InprocServer32")) { throw 'COM server not registered' }
+          if (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid")) { throw 'TSF profile not registered' }
+          Get-ChildItem "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid" -Recurse | Select-Object -ExpandProperty Name
+          $p = Start-Process "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/u', '/s', "`"$dll`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "regsvr32 /u failed: $($p.ExitCode)" }
+          if (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid\LanguageProfile") { throw 'TSF profile not removed' }
+
       - name: Package
         shell: pwsh
         run: |
