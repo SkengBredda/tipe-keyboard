@@ -405,7 +405,9 @@ impl Bubble {
                 let font = if line.big() { fonts.big } else { fonts.normal };
                 let ts = measure(dc, font, &line.insert);
                 // A long line (a whole sentence) wraps instead of being cut off.
-                let max_text = px(420.0) - pad * 2 - label_w;
+                // The width the text gets when drawn: the bubble at its widest (420), minus the
+                // row's inset (pad / 2 on the right) and the label column.
+                let max_text = px(420.0) - pad - pad / 2 - label_w;
                 let mut text_h = ts.cy;
                 let wraps = ts.cx > max_text;
                 if wraps {
@@ -427,7 +429,7 @@ impl Bubble {
                     text_h = calc.bottom.max(ts.cy);
                 }
                 c.wraps.push(wraps);
-                width = width.max(label_w + ts.cx.min(max_text));
+                width = width.max(label_w + ts.cx.min(max_text + pad / 2));
                 let h = text_h + px(6.0);
                 c.rows.push(RECT {
                     left: pad / 2,

@@ -44,13 +44,37 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
     let mut kana = String::new();
     // Kana of each word, with endings (auxiliaries, て, suffixes) joined to the word before.
     let mut groups: Vec<String> = Vec::new();
+    let mut words: Vec<(String, Vec<String>)> = Vec::new();
     for t in tokens.iter_mut() {
         let surface = t.surface.as_ref().to_string();
         let details: Vec<String> = t.details().iter().map(|d| d.to_string()).collect();
+        // IPADIC splits 二人 into 二 + 人; keep them together for the reading ふたり.
+        if let Some(last) = words.last_mut() {
+            if surface == "人" && (last.0 == "一" || last.0 == "二") {
+                last.0.push('人');
+                continue;
+            }
+        }
+        words.push((surface, details));
+    }
+    for (surface, details) in words {
         let pos = details.first().map(String::as_str).unwrap_or("");
         let sub = details.get(1).map(String::as_str).unwrap_or("");
         // IPADIC: part of speech ..., base form, reading (katakana), pronunciation.
-        let reading = if is_katakana_word(&surface) || is_kana_or_symbol(&surface) {
+        // Words IPADIC reads in a less usual way.
+        let special = match surface.as_str() {
+            "一人" => Some("ひとり"),
+            "二人" => Some("ふたり"),
+            "大人" => Some("おとな"),
+            "今日" => Some("きょう"),
+            "明日" => Some("あした"),
+            "昨日" => Some("きのう"),
+            "一日" if pos == "名詞" && sub == "副詞可能" => Some("いちにち"),
+            _ => None,
+        };
+        let reading = if let Some(r) = special {
+            r.to_string()
+        } else if is_katakana_word(&surface) || is_kana_or_symbol(&surface) {
             surface.clone()
         } else {
             details
@@ -63,6 +87,9 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
         let spoken = match (pos, surface.as_str()) {
             ("助詞", "は") => "わ".to_string(),
             ("助詞", "へ") => "え".to_string(),
+            // Greetings that end in the old particle は.
+            (_, "こんにちは") => "こんにちわ".to_string(),
+            (_, "こんばんは") => "こんばんわ".to_string(),
             _ => reading,
         };
         let joins = pos == "助動詞"

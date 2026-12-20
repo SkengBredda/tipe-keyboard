@@ -64,3 +64,5 @@ The word list is derived from [JMdict](https://www.edrdg.org/wiki/index.php/JMdi
 The word frequencies in `data/en-freq.tsv` come from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and are shared under the same licence.
 
 The sentence translator downloads [FuguMT](https://huggingface.co/staka/fugumt-en-ja) by Satoshi Takahashi, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It is not included in this repository.
+
+Readings of translated sentences come from [Lindera](https://github.com/lindera/lindera) (MIT) with the IPADIC dictionary, which is built into the tray app; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for its licence.

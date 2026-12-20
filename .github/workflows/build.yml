@@ -68,6 +68,7 @@ jobs:
           Copy-Item target/x86_64-pc-windows-msvc/release/tipe-tray.exe "$out/tipe-tray.exe"
           Copy-Item installer/* $out
           Copy-Item LICENSE $out
+          Copy-Item THIRD-PARTY-NOTICES.md $out
           Compress-Archive -Path "$out/*" -DestinationPath dist/Tipe-windows.zip -Force
 
       - name: Test the installer scripts
