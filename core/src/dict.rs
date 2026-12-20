@@ -1,25 +1,53 @@
 use std::collections::HashMap;
 
-/// One Japanese match for an English word.
+/// How an English word is used in one sense of a match.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Verb,
+    Noun,
+    Adjective,
+    Adverb,
+    Expression,
+}
+
+impl Role {
+    fn from_code(code: &str) -> Role {
+        match code {
+            "v" => Role::Verb,
+            "a" => Role::Adjective,
+            "r" => Role::Adverb,
+            "x" => Role::Expression,
+            _ => Role::Noun,
+        }
+    }
+}
+
+/// One Japanese match for an English word. Borrows from the bundled word list, so the
+/// list costs no extra memory per entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     /// Reading in kana, for example "たべる".
-    pub kana: String,
+    pub kana: &'static str,
     /// Usual written form with kanji, for example "食べる". Empty when the word is written in kana.
-    pub kanji: String,
+    pub kanji: &'static str,
     /// Short English meaning of this match, for example "to eat".
-    pub meaning: String,
+    pub meaning: &'static str,
+    /// How the English word is used in this match.
+    pub role: Role,
+    /// Other English words from this entry's meanings, space separated, used for context.
+    pub context: &'static str,
 }
 
 /// English to Japanese word list, best match first for each English word.
 pub struct Dictionary {
-    map: HashMap<String, Vec<Entry>>,
+    map: HashMap<&'static str, Vec<Entry>>,
 }
 
 impl Dictionary {
-    /// Parses the `data/en-ja.tsv` format: `english<TAB>kana<TAB>kanji<TAB>meaning`.
-    pub fn from_tsv(text: &str) -> Self {
-        let mut map: HashMap<String, Vec<Entry>> = HashMap::new();
+    /// Parses the `data/en-ja.tsv` format:
+    /// `english<TAB>kana<TAB>kanji<TAB>meaning[<TAB>role<TAB>context]`.
+    pub fn from_tsv(text: &'static str) -> Self {
+        let mut map: HashMap<&'static str, Vec<Entry>> = HashMap::new();
         for line in text.lines() {
             if line.is_empty() || line.starts_with('#') {
                 continue;
@@ -30,10 +58,14 @@ impl Dictionary {
             else {
                 continue;
             };
-            map.entry(key.to_string()).or_default().push(Entry {
-                kana: kana.to_string(),
-                kanji: kanji.to_string(),
-                meaning: meaning.to_string(),
+            let role = Role::from_code(parts.next().unwrap_or(""));
+            let context = parts.next().unwrap_or("");
+            map.entry(key).or_default().push(Entry {
+                kana,
+                kanji,
+                meaning,
+                role,
+                context,
             });
         }
         Dictionary { map }
@@ -59,14 +91,16 @@ impl Dictionary {
         if w.is_empty() {
             return Vec::new();
         }
-        let exact = self.map.get(&w);
+        let exact = self.map.get(w.as_str());
         // Plurals and short words ("yes", "bus") are usually in the list as they are;
         // verb forms ("running", "studied") read better as their base verb.
         let verb_form = w.len() > 4 && (w.ends_with("ing") || w.ends_with("ed"));
         let base = if exact.is_some() && !verb_form {
             None
         } else {
-            base_forms(&w)[1..].iter().find_map(|f| self.map.get(f))
+            base_forms(&w)[1..]
+                .iter()
+                .find_map(|f| self.map.get(f.as_str()))
         };
         let mut out: Vec<Entry> = Vec::new();
         for e in base
@@ -78,7 +112,7 @@ impl Dictionary {
                 out.push(e.clone());
             }
         }
-        out.truncate(4);
+        out.truncate(6);
         out
     }
 
@@ -89,7 +123,7 @@ impl Dictionary {
 }
 
 /// The word itself, then likely dictionary forms of an inflected English word.
-fn base_forms(w: &str) -> Vec<String> {
+pub(crate) fn base_forms(w: &str) -> Vec<String> {
     let mut out = vec![w.to_string()];
     let mut push = |s: String| {
         if s.len() >= 2 && !out.contains(&s) {
@@ -156,6 +190,7 @@ mod tests {
         assert_eq!(d.lookup("dog")[0].kanji, "犬");
         assert_eq!(d.lookup("Hello")[0].kana, "こんにちは");
         assert_eq!(d.lookup("eat")[0].kanji, "食べる");
+        assert_eq!(d.lookup("eat")[0].role, Role::Verb);
     }
 
     #[test]
@@ -172,7 +207,7 @@ mod tests {
     fn unknown_word_is_empty() {
         let d = Dictionary::bundled();
         assert!(d.lookup("qwzxv").is_empty());
-        assert_eq!(d.lookup("yes")[0].kana, "はい");
         assert!(d.lookup("").is_empty());
+        assert_eq!(d.lookup("yes")[0].kana, "はい");
     }
 }

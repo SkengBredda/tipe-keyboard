@@ -2,11 +2,13 @@
 //! drives the bubble.
 
 use std::cell::{Cell, RefCell};
+use std::io::Write;
 use std::rc::Rc;
 use std::sync::atomic::Ordering;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
-use tipe_core::{Dictionary, Form, WordTracker};
+use tipe_core::{context, Dictionary, Entry, Form, Suggester, WordTracker};
+use tipe_settings::{FirstForm, Settings};
 use windows::core::{implement, IUnknown, Interface, Result, VARIANT};
 use windows::Win32::Foundation::{BOOL, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
@@ -22,16 +24,65 @@ use windows::Win32::UI::TextServices::{
 use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO};
 use windows_core::IUnknownImpl;
 
-use crate::bubble::{Bubble, Line};
+use crate::bubble::{Bubble, Kind, Line};
 use crate::com::OBJECTS;
 
-/// How many characters before the cursor Tipe reads to find the current word.
-const LOOK_BACK: i32 = 48;
+/// How many characters before the cursor Tipe reads to find the current word and its sentence.
+const LOOK_BACK: i32 = 120;
 const TF_INVALID_COOKIE: u32 = u32::MAX;
 
 fn dictionary() -> &'static Dictionary {
     static DICT: OnceLock<Dictionary> = OnceLock::new();
     DICT.get_or_init(Dictionary::bundled)
+}
+
+/// Suggestions and learned history, shared by every text service in this process.
+struct Learning {
+    suggester: Suggester,
+    history_version: u32,
+}
+
+fn learning(settings: &Settings) -> std::sync::MutexGuard<'static, Learning> {
+    static LEARNING: OnceLock<Mutex<Learning>> = OnceLock::new();
+    let m = LEARNING.get_or_init(|| {
+        let mut suggester = Suggester::bundled();
+        load_history(&mut suggester);
+        Mutex::new(Learning {
+            suggester,
+            history_version: settings.history_version,
+        })
+    });
+    let mut guard = m.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.history_version != settings.history_version {
+        // The tray app cleared the history: start again from the file (now empty).
+        guard.suggester.forget();
+        load_history(&mut guard.suggester);
+        guard.history_version = settings.history_version;
+    }
+    guard
+}
+
+fn load_history(s: &mut Suggester) {
+    if let Some(text) = tipe_settings::history_path().and_then(|p| std::fs::read_to_string(p).ok())
+    {
+        s.load_history(&text);
+    }
+}
+
+fn append_history(prev: &str, word: &str) {
+    let Some(path) = tipe_settings::history_path() else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = f.write_all(tipe_core::suggest::history_line(prev, word).as_bytes());
+    }
 }
 
 #[derive(Default)]
@@ -42,6 +93,8 @@ struct State {
     /// The context we watch for edits, and our sink's cookie on it.
     edit_sink: Option<(ITfContext, u32)>,
     bubble: Option<Rc<Bubble>>,
+    /// The word being typed and the word before it, learned once the word is finished.
+    pending: Option<(String, String)>,
 }
 
 #[implement(ITfTextInputProcessor, ITfThreadMgrEventSink, ITfTextEditSink)]
@@ -49,6 +102,7 @@ pub struct TextService {
     state: RefCell<State>,
     /// Set while Tipe edits the text itself, so its own edit does not re-open the bubble.
     editing: Cell<bool>,
+    settings: tipe_settings::Cached,
 }
 
 impl TextService {
@@ -57,6 +111,7 @@ impl TextService {
         TextService {
             state: RefCell::new(State::default()),
             editing: Cell::new(false),
+            settings: tipe_settings::Cached::default(),
         }
     }
 
@@ -100,8 +155,9 @@ impl Drop for TextService {
 impl ITfTextInputProcessor_Impl for TextService_Impl {
     fn Activate(&self, thread_mgr: Option<&ITfThreadMgr>, client_id: u32) -> Result<()> {
         let Some(tm) = thread_mgr else { return Ok(()) };
-        // Load the word list now rather than on the first key press.
+        // Load the word lists now rather than on the first key press.
         let _ = dictionary();
+        drop(learning(&self.settings.get()));
         let me = self.to_object();
         let thread_sink: ITfThreadMgrEventSink = me.to_interface();
         let edit_sink: ITfTextEditSink = me.to_interface();
@@ -114,8 +170,8 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
         let bubble = Bubble::new();
         if let Some(b) = &bubble {
             let me = me.clone();
-            b.set_on_pick(Box::new(move |text: String| {
-                me.insert(&text);
+            b.set_on_pick(Box::new(move |text: String, replace: bool| {
+                me.insert(&text, replace);
             }));
         }
         {
@@ -169,6 +225,7 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
         _prev: Option<&ITfDocumentMgr>,
     ) -> Result<()> {
         self.hide();
+        self.state.borrow_mut().pending = None;
         let edit_sink: ITfTextEditSink = self.to_object().to_interface();
         self.watch(edit_sink, focus);
         Ok(())
@@ -191,89 +248,159 @@ impl ITfTextEditSink_Impl for TextService_Impl {
         if self.editing.get() {
             return Ok(());
         }
+        let settings = self.settings.get();
+        if settings.paused {
+            self.hide();
+            return Ok(());
+        }
         let Some(ctx) = ctx else { return Ok(()) };
         match read_word(ctx, ec) {
-            Some(found) => self.show(ctx, found),
-            None => self.hide(),
+            Some(found) => {
+                self.learn(&found, &settings);
+                self.show(ctx, found, &settings)
+            }
+            None => {
+                self.state.borrow_mut().pending = None;
+                self.hide()
+            }
         }
         Ok(())
     }
 }
 
-/// The word at the cursor, what Tipe found for it, and where it is on screen.
+/// The word at the cursor, the words of the sentence before it, and where it is on screen.
 struct WordAtCaret {
     phrase: String,
+    before: Vec<String>,
+    /// True while the word is still being typed (no space after it yet).
+    typing: bool,
     rect: Option<RECT>,
 }
 
+fn label(form: Form) -> &'static str {
+    match form {
+        Form::Kana => "kana",
+        Form::Kanji => "kanji",
+        Form::Romaji => "romaji",
+    }
+}
+
+fn forms_in_order(s: &Settings) -> Vec<Form> {
+    let first = match s.first_form {
+        FirstForm::Kana => Form::Kana,
+        FirstForm::Kanji => Form::Kanji,
+        FirstForm::Romaji => Form::Romaji,
+    };
+    let mut forms = vec![first];
+    if s.all_forms {
+        forms.extend(Form::ALL.iter().copied().filter(|f| *f != first));
+    }
+    forms
+}
+
+fn is_plain(meaning: &str, phrase: &str) -> bool {
+    meaning.eq_ignore_ascii_case(phrase) || meaning.eq_ignore_ascii_case(&format!("to {phrase}"))
+}
+
 impl TextService {
-    fn show(&self, ctx: &ITfContext, found: WordAtCaret) {
-        let entries = dictionary().lookup(&found.phrase);
-        let Some(first) = entries.first() else {
+    /// Learns a word once it is finished (a space typed after it).
+    fn learn(&self, found: &WordAtCaret, settings: &Settings) {
+        let last = found.phrase.rsplit(' ').next().unwrap_or("").to_lowercase();
+        // The word before the last one: inside a phrase ("thank you") or from the sentence.
+        let in_phrase: Vec<&str> = found.phrase.split(' ').collect();
+        let prev = if in_phrase.len() > 1 {
+            in_phrase[in_phrase.len() - 2].to_lowercase()
+        } else {
+            found.before.last().cloned().unwrap_or_default()
+        };
+        let mut st = self.state.borrow_mut();
+        if found.typing {
+            st.pending = Some((prev, last));
+        } else if let Some((p, w)) = st.pending.take() {
+            if w == last && settings.learn {
+                learning(settings).suggester.learn(&p, &w);
+                append_history(&p, &w);
+            }
+        }
+    }
+
+    fn show(&self, ctx: &ITfContext, found: WordAtCaret, settings: &Settings) {
+        let mut entries = dictionary().lookup(&found.phrase);
+        if settings.context {
+            entries = context::rank(&entries, &found.before);
+        }
+        let mut lines: Vec<Line> = Vec::new();
+        let mut header = found.phrase.clone();
+        let mut footer = String::new();
+        if let Some(first) = entries.first() {
+            if !is_plain(first.meaning, &found.phrase) {
+                header = format!("{}  ·  {}", found.phrase, first.meaning);
+            }
+            for (i, form) in forms_in_order(settings).into_iter().enumerate() {
+                let text = first.text(form);
+                if lines.iter().any(|l| l.insert == text) {
+                    continue;
+                }
+                lines.push(Line {
+                    label: label(form).to_string(),
+                    insert: text,
+                    kind: Kind::Form { big: i == 0 },
+                    replace: true,
+                });
+            }
+            let others: Vec<String> = entries
+                .iter()
+                .skip(1)
+                .take(3)
+                .map(|e| describe(e, &found.phrase))
+                .collect();
+            if !others.is_empty() {
+                footer = format!("Also: {}", others.join(";  "));
+            }
+        }
+        if settings.suggestions {
+            let dict = dictionary();
+            let known = |w: &str| dict.contains(w);
+            let prev = found.before.last().cloned().unwrap_or_default();
+            let words = {
+                let l = learning(settings);
+                if found.typing && !found.phrase.contains(' ') {
+                    l.suggester.complete(&found.phrase, &prev, 3, known)
+                } else if !found.typing {
+                    let last = found.phrase.rsplit(' ').next().unwrap_or("");
+                    l.suggester.next_words(last, 2, known)
+                } else {
+                    Vec::new()
+                }
+            };
+            let first_form = forms_in_order(settings)[0];
+            for w in words {
+                let mut ranked = dict.lookup(&w);
+                if settings.context {
+                    ranked = context::rank(&ranked, &found.before);
+                }
+                if let Some(e) = ranked.first() {
+                    lines.push(Line {
+                        label: w.clone(),
+                        insert: e.text(first_form),
+                        kind: Kind::Suggestion,
+                        replace: found.typing,
+                    });
+                }
+            }
+        }
+        if lines.is_empty() {
             self.hide();
             return;
-        };
+        }
         let bubble = self.state.borrow().bubble.clone();
         let Some(bubble) = bubble else { return };
-        let mut lines = Vec::new();
-        for form in [Form::Kana, Form::Kanji, Form::Romaji] {
-            let text = first.text(form);
-            if lines.iter().any(|l: &Line| l.insert == text) {
-                continue;
-            }
-            lines.push(Line {
-                label: match form {
-                    Form::Kana => "kana",
-                    Form::Kanji => "kanji",
-                    Form::Romaji => "romaji",
-                }
-                .to_string(),
-                insert: text,
-                big: form == Form::Kana,
-            });
-        }
-        let others: Vec<String> = entries
-            .iter()
-            .skip(1)
-            .take(3)
-            .map(|e| {
-                let word = if e.kanji.is_empty() {
-                    e.kana.clone()
-                } else {
-                    format!("{} {}", e.kana, e.kanji)
-                };
-                // Show what each alternative means when it is narrower than the typed word,
-                // so ごちそうさま reads as "thank you (for the meal)", not a general thanks.
-                let plain = e.meaning.eq_ignore_ascii_case(&found.phrase)
-                    || e.meaning
-                        .eq_ignore_ascii_case(&format!("to {}", found.phrase));
-                if plain {
-                    word
-                } else {
-                    format!("{word} ({})", e.meaning)
-                }
-            })
-            .collect();
-        let header = if first.meaning.eq_ignore_ascii_case(&found.phrase)
-            || first
-                .meaning
-                .eq_ignore_ascii_case(&format!("to {}", found.phrase))
-        {
-            found.phrase.clone()
-        } else {
-            format!("{}  ·  {}", found.phrase, first.meaning)
-        };
-        let footer = if others.is_empty() {
-            String::new()
-        } else {
-            format!("Also: {}", others.join(";  "))
-        };
         let rect = found.rect.or_else(|| caret_rect_fallback(ctx));
         bubble.show(header, lines, footer, rect);
     }
 
-    /// Replaces the English word before the cursor with `text`.
-    fn insert(&self, text: &str) {
+    /// Puts `text` in place of the English word before the cursor (or at the cursor).
+    fn insert(&self, text: &str, replace: bool) {
         let (ctx, client_id) = {
             let st = self.state.borrow();
             match &st.edit_sink {
@@ -284,14 +411,29 @@ impl TextService {
         let text: Vec<u16> = text.encode_utf16().collect();
         let ctx2 = ctx.clone();
         let session: ITfEditSession =
-            EditSession::new(move |ec| replace_word(&ctx2, ec, &text)).into();
+            EditSession::new(move |ec| replace_word(&ctx2, ec, &text, replace)).into();
         self.hide();
+        self.state.borrow_mut().pending = None;
         self.editing.set(true);
         unsafe {
             let _ =
                 ctx.RequestEditSession(client_id, &session, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE);
         }
         self.editing.set(false);
+    }
+}
+
+/// "ごちそうさま (thank you (for the meal))": an alternative with its own meaning.
+fn describe(e: &Entry, phrase: &str) -> String {
+    let word = if e.kanji.is_empty() {
+        e.kana.to_string()
+    } else {
+        format!("{} {}", e.kana, e.kanji)
+    };
+    if is_plain(e.meaning, phrase) {
+        word
+    } else {
+        format!("{word} ({})", e.meaning)
     }
 }
 
@@ -404,8 +546,23 @@ fn read_word(ctx: &ITfContext, ec: u32) -> Option<WordAtCaret> {
     let found = WordTracker::find(&text, |p| dict.contains(p))?;
     let rect = phrase_range(&caret, ec, found.start_back, found.len)
         .and_then(|r| screen_rect(ctx, ec, &r));
+    // Byte index where the phrase starts, to read the words of the sentence before it.
+    let units_before = text.encode_utf16().count().saturating_sub(found.start_back);
+    let mut byte = 0;
+    let mut units = 0;
+    for (i, c) in text.char_indices() {
+        if units >= units_before {
+            byte = i;
+            break;
+        }
+        units += c.len_utf16();
+        byte = i + c.len_utf8();
+    }
+    let before_words = context::sentence_words(&text, byte);
     Some(WordAtCaret {
+        typing: found.start_back == found.len,
         phrase: found.phrase,
+        before: before_words,
         rect,
     })
 }
@@ -451,17 +608,23 @@ fn caret_rect_fallback(_ctx: &ITfContext) -> Option<RECT> {
     })
 }
 
-/// Edit session body: swap the English word before the cursor for `text`.
-fn replace_word(ctx: &ITfContext, ec: u32, text: &[u16]) -> Result<()> {
+/// Edit session body: put `text` in place of the English word before the cursor, or at
+/// the cursor when `replace` is false.
+fn replace_word(ctx: &ITfContext, ec: u32, text: &[u16], replace: bool) -> Result<()> {
     let fail = || windows::core::Error::from(windows::Win32::Foundation::E_FAIL);
     let caret = caret_range(ctx, ec).ok_or_else(fail)?;
-    let before = before_caret(&caret, ec).ok_or_else(fail)?;
-    let typed = range_text(&before, ec).ok_or_else(fail)?;
-    let dict = dictionary();
-    let found = WordTracker::find(&typed, |p| dict.contains(p)).ok_or_else(fail)?;
-    let target = phrase_range(&caret, ec, found.start_back, found.len).ok_or_else(fail)?;
+    let (target, at_end) = if replace {
+        let before = before_caret(&caret, ec).ok_or_else(fail)?;
+        let typed = range_text(&before, ec).ok_or_else(fail)?;
+        let dict = dictionary();
+        let found = WordTracker::find(&typed, |p| dict.contains(p)).ok_or_else(fail)?;
+        let target = phrase_range(&caret, ec, found.start_back, found.len).ok_or_else(fail)?;
+        (target, found.start_back == found.len)
+    } else {
+        (caret, true)
+    };
     unsafe { target.SetText(ec, 0, text)? };
-    if found.start_back == found.len {
+    if at_end {
         // The word ended at the cursor: put the cursor after the Japanese.
         unsafe {
             target.Collapse(ec, TF_ANCHOR_END)?;

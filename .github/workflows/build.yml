@@ -28,6 +28,9 @@ jobs:
       - name: Build 32-bit DLL
         run: cargo build --release -p tipe-windows --target i686-pc-windows-msvc
 
+      - name: Build tray app
+        run: cargo build --release -p tipe-tray --target x86_64-pc-windows-msvc
+
       - name: Check DLL exports
         shell: pwsh
         run: |
@@ -62,6 +65,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Copy-Item target/x86_64-pc-windows-msvc/release/tipe.dll "$out/tipe.dll"
           Copy-Item target/i686-pc-windows-msvc/release/tipe.dll "$out/tipe32.dll"
+          Copy-Item target/x86_64-pc-windows-msvc/release/tipe-tray.exe "$out/tipe-tray.exe"
           Copy-Item installer/* $out
           Copy-Item LICENSE $out
           Compress-Archive -Path "$out/*" -DestinationPath dist/Tipe-windows.zip -Force
@@ -75,6 +79,7 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\install.log"
           if ($code -ne 0) { throw "install.ps1 failed ($code)" }
           if (-not (Test-Path "$env:ProgramFiles\Tipe\tipe.dll")) { throw 'tipe.dll not copied' }
+          if (-not (Test-Path "$env:ProgramFiles\Tipe\tipe-tray.exe")) { throw 'tipe-tray.exe not copied' }
           if (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid\LanguageProfile")) { throw 'not registered' }
           powershell -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Tipe\uninstall.ps1" -Elevated
           if (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid") { throw 'uninstall left the TSF record' }

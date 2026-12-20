@@ -1,5 +1,6 @@
 # Hand-picked first answers for very common English words, placed before JMdict's ranking.
-# english	kana	kanji	meaning
+# english	kana	kanji	meaning[	role: v n a r x]
+# Several lines for one word give the context ranking clear senses to choose from.
 i	わたし	私	I, me
 you	あなた	貴方	you
 he	かれ	彼	he
@@ -58,7 +59,8 @@ understand	わかる	分かる	to understand
 sleep	ねる	寝る	to sleep
 wake	おきる	起きる	to wake up
 walk	あるく	歩く	to walk
-run	はしる	走る	to run
+run	はしる	走る	to run	v
+run	いとなむ	営む	to run (a business)	v
 play	あそぶ	遊ぶ	to play
 work	はたらく	働く	to work
 study	べんきょう	勉強	study
@@ -139,3 +141,25 @@ computer	コンピューター		computer
 phone	でんわ	電話	phone
 game	ゲーム		game
 music	おんがく	音楽	music
+light	ひかり	光	light (from the sun or a lamp)	n
+light	かるい	軽い	light (not heavy)	a
+light	あかるい	明るい	light, bright	a
+bank	ぎんこう	銀行	bank (for money)	n
+bank	きし	岸	bank (of a river)	n
+right	みぎ	右	right (side)	n
+right	ただしい	正しい	right, correct	a
+right	けんり	権利	a right	n
+left	ひだり	左	left (side)	n
+play	しばい	芝居	a play (drama)	n
+play	ひく	弾く	to play (an instrument)	v
+watch	とけい	時計	a watch, clock	n
+park	こうえん	公園	park	n
+park	ちゅうしゃする	駐車する	to park (a car)	v
+fly	とぶ	飛ぶ	to fly	v
+fly	はえ	蠅	a fly (insect)	n
+can	できる	出来る	can, to be able to	v
+can	かん	缶	a can (tin)	n
+fine	げんき	元気	fine, well	a
+fine	ばっきん	罰金	a fine (penalty)	n
+kind	やさしい	優しい	kind, gentle	a
+kind	しゅるい	種類	a kind, type	n

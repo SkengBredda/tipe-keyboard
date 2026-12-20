@@ -36,10 +36,26 @@ name = "tipe-core"
 version = "0.1.0"
 
 [[package]]
+name = "tipe-settings"
+version = "0.1.0"
+dependencies = [
+ "windows",
+]
+
+[[package]]
+name = "tipe-tray"
+version = "0.1.0"
+dependencies = [
+ "tipe-settings",
+ "windows",
+]
+
+[[package]]
 name = "tipe-windows"
 version = "0.1.0"
 dependencies = [
  "tipe-core",
+ "tipe-settings",
  "windows",
  "windows-core",
 ]

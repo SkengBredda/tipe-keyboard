@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Continue'
 $target = Join-Path $env:ProgramFiles 'Tipe'
 
 if ($Elevated) {
+    Get-Process tipe-tray -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Process "$env:SystemRoot\System32\regsvr32.exe" -Wait -ArgumentList '/u', '/s', ('"' + (Join-Path $target 'tipe.dll') + '"')
     $wow = "$env:SystemRoot\SysWOW64\regsvr32.exe"
     if (Test-Path $wow) {
@@ -14,6 +15,8 @@ if ($Elevated) {
     exit 0
 }
 
+Get-Process tipe-tray -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Tipe' -ErrorAction SilentlyContinue
 $dll = Join-Path $target 'tipe.dll'
 if (Test-Path $dll) {
     Start-Process "$env:SystemRoot\System32\rundll32.exe" -Wait -ArgumentList ('"' + $dll + '",DisableForUser')

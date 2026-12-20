@@ -41,13 +41,31 @@ const BORDER: COLORREF = COLORREF(0x00604A46);
 const TEXT: COLORREF = COLORREF(0x00FFFFFF);
 const MUTED: COLORREF = COLORREF(0x00BEAAAA);
 const LABEL: COLORREF = COLORREF(0x00FFC878);
+const SUGGEST: COLORREF = COLORREF(0x0088E0A0);
 
-/// One clickable line: a writing form of the Japanese.
+/// What a line in the bubble is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A writing form of the current word's Japanese; `big` for the first one.
+    Form { big: bool },
+    /// A suggested English word (the label) with its Japanese.
+    Suggestion,
+}
+
+/// One clickable line.
 #[derive(Clone)]
 pub struct Line {
     pub label: String,
     pub insert: String,
-    pub big: bool,
+    pub kind: Kind,
+    /// Replace the English word before the cursor (true) or insert at the cursor (false).
+    pub replace: bool,
+}
+
+impl Line {
+    fn big(&self) -> bool {
+        self.kind == Kind::Form { big: true }
+    }
 }
 
 #[derive(Default)]
@@ -59,6 +77,9 @@ struct Content {
     rows: Vec<RECT>,
     header_rect: RECT,
     footer_rect: RECT,
+    /// Width of the label column, and where the suggestions start (for a divider line).
+    label_w: i32,
+    divider_y: Option<i32>,
     width: i32,
     height: i32,
 }
@@ -68,8 +89,10 @@ pub struct Bubble {
     content: RefCell<Content>,
     hover: Cell<Option<usize>>,
     tracking: Cell<bool>,
-    on_pick: RefCell<Option<Box<dyn Fn(String)>>>,
+    on_pick: RefCell<Option<PickFn>>,
 }
+
+type PickFn = Box<dyn Fn(String, bool)>;
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
@@ -181,7 +204,7 @@ impl Bubble {
         }
     }
 
-    pub fn set_on_pick(&self, f: Box<dyn Fn(String)>) {
+    pub fn set_on_pick(&self, f: PickFn) {
         *self.on_pick.borrow_mut() = Some(f);
     }
 
@@ -204,7 +227,6 @@ impl Bubble {
         let px = |v: f32| (v * s).round() as i32;
         let fonts = Fonts::new(s);
         let pad = px(12.0);
-        let label_w = px(52.0);
         let gap = px(4.0);
         let mut c = Content {
             header,
@@ -214,6 +236,12 @@ impl Bubble {
         };
         unsafe {
             let dc = GetDC(None);
+            let mut label_w = px(52.0);
+            for line in &c.lines {
+                label_w = label_w.max(measure(dc, fonts.label, &line.label).cx + px(12.0));
+            }
+            label_w = label_w.min(px(140.0));
+            c.label_w = label_w;
             let hs = measure(dc, fonts.header, &c.header);
             let mut width = hs.cx;
             let mut y = pad;
@@ -224,10 +252,18 @@ impl Bubble {
                 bottom: y + hs.cy,
             };
             y += hs.cy + gap;
-            for line in &c.lines {
+            for i in 0..c.lines.len() {
+                let line = &c.lines[i];
+                if line.kind == Kind::Suggestion && i > 0 && c.lines[i - 1].kind != Kind::Suggestion
+                {
+                    y += gap;
+                    c.divider_y = Some(y);
+                    y += gap;
+                }
+                let line = &c.lines[i];
                 let ts = measure(
                     dc,
-                    if line.big { fonts.big } else { fonts.normal },
+                    if line.big() { fonts.big } else { fonts.normal },
                     &line.insert,
                 );
                 width = width.max(label_w + ts.cx);
@@ -317,7 +353,7 @@ impl Bubble {
         let s = self.scale();
         let fonts = Fonts::new(s);
         let pad = (12.0 * s).round() as i32;
-        let label_w = (52.0 * s).round() as i32;
+        let label_w = c.label_w;
         unsafe {
             let mut ps = PAINTSTRUCT::default();
             let dc = BeginPaint(hwnd, &mut ps);
@@ -355,6 +391,15 @@ impl Bubble {
                 SelectObject(mem, old);
             };
             draw(&c.header, fonts.header, MUTED, c.header_rect);
+            if let Some(y) = c.divider_y {
+                let line = RECT {
+                    left: pad,
+                    top: y,
+                    right: c.width - pad,
+                    bottom: y + 1,
+                };
+                FillRect(mem, &line, border);
+            }
             for (i, (line, row)) in c.lines.iter().zip(&c.rows).enumerate() {
                 if self.hover.get() == Some(i) {
                     let hb = CreateSolidBrush(HOVER);
@@ -366,7 +411,12 @@ impl Bubble {
                     right: pad + label_w,
                     ..*row
                 };
-                draw(&line.label, fonts.label, LABEL, label);
+                let label_color = if line.kind == Kind::Suggestion {
+                    SUGGEST
+                } else {
+                    LABEL
+                };
+                draw(&line.label, fonts.label, label_color, label);
                 let text = RECT {
                     left: pad + label_w,
                     right: row.right,
@@ -374,7 +424,7 @@ impl Bubble {
                 };
                 draw(
                     &line.insert,
-                    if line.big { fonts.big } else { fonts.normal },
+                    if line.big() { fonts.big } else { fonts.normal },
                     TEXT,
                     text,
                 );
@@ -490,11 +540,11 @@ unsafe extern "system" fn wnd_proc(
                     .borrow()
                     .lines
                     .get(i)
-                    .map(|l| l.insert.clone())
+                    .map(|l| (l.insert.clone(), l.replace))
             });
-            if let Some(text) = pick {
+            if let Some((text, replace)) = pick {
                 if let Some(f) = bubble.on_pick.borrow().as_ref() {
-                    f(text);
+                    f(text, replace);
                 }
             }
             LRESULT(0)

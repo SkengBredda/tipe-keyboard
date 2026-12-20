@@ -4,11 +4,14 @@
 //! - [`romaji`]: kana to Hepburn romaji.
 //! - [`WordTracker`]: follows the English word being typed from key presses.
 
+pub mod context;
 mod dict;
 pub mod romaji;
+pub mod suggest;
 mod tracker;
 
-pub use dict::{Dictionary, Entry};
+pub use dict::{Dictionary, Entry, Role};
+pub use suggest::Suggester;
 pub use tracker::{Found, WordTracker};
 
 /// The writing form Tipe shows first and inserts on a click.
@@ -27,15 +30,15 @@ impl Entry {
     /// The text for one writing form. Kanji falls back to kana when the word has no kanji.
     pub fn text(&self, form: Form) -> String {
         match form {
-            Form::Kana => self.kana.clone(),
+            Form::Kana => self.kana.to_string(),
             Form::Kanji => {
                 if self.kanji.is_empty() {
-                    self.kana.clone()
+                    self.kana.to_string()
                 } else {
-                    self.kanji.clone()
+                    self.kanji.to_string()
                 }
             }
-            Form::Romaji => romaji::to_romaji(&self.kana),
+            Form::Romaji => romaji::to_romaji(self.kana),
         }
     }
 }

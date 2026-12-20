@@ -1,8 +1,12 @@
 """Build Tipe's compact English -> Japanese word list from JMdict.
 
 Input: the jamdict SQLite database (pip package `jamdict-data`, file jamdict.db).
-Output: data/en-ja.tsv with lines `english<TAB>kana<TAB>kanji<TAB>meaning`,
+Output: data/en-ja.tsv with lines
+`english<TAB>kana<TAB>kanji<TAB>meaning<TAB>role<TAB>context words`,
 best match first for each English key, at most MAX_PER_KEY lines per key.
+role is how the English word is used in that sense: v verb, n noun, a adjective,
+r adverb, x expression. context words are other words from the entry's meanings,
+used to pick the right sense from the words around it.
 
 Only common words (JMdict priority tags) are kept so the file stays small.
 JMdict is (c) the Electronic Dictionary Research and Development Group, CC BY-SA 4.0.
@@ -14,7 +18,8 @@ import sqlite3
 import sys
 from collections import defaultdict
 
-MAX_PER_KEY = 4
+MAX_PER_KEY = 6
+MAX_CONTEXT = 18
 MAX_SENSES = 3
 MAX_KEY_WORDS = 3
 
@@ -34,6 +39,25 @@ def priority_rank(tags):
     if "gai1" in tags or "gai2" in tags:
         r += 6  # loanwords: keep, but prefer native words for learning
     return r
+
+
+STOP = set("""a an the to of in on at by for with from as or and but not no be is are was were
+been being it its this that these those one some any etc esp e g i e oneself someone something
+very more most such than so also into out up down over about which who what when where how
+""".split())
+WORD = re.compile(r"[a-z]{3,}")
+
+
+def role_of(gloss, pos):
+    if gloss.lower().startswith("to "):
+        return "v"
+    if any("adjective" in p or "adjectival" in p or "keiyodoshi" in p or "prenominal" in p for p in pos):
+        return "a"
+    if any(p.startswith("adverb") for p in pos):
+        return "r"
+    if any(p.startswith(("expressions", "interjection")) for p in pos):
+        return "x"
+    return "n"
 
 
 PAREN = re.compile(r"\([^()]*\)")
@@ -79,6 +103,9 @@ def main(db_path, out_path):
     sense_rows = defaultdict(list)  # idseq -> [sid]
     for sid, idseq in c.execute("select ID, idseq from Sense order by ID"):
         sense_rows[idseq].append(sid)
+    pos_of = defaultdict(list)
+    for sid, t in c.execute("select sid, text from pos"):
+        pos_of[sid].append(t)
     for sid, t in c.execute("select sid, text from misc"):
         if t == "word usually written using kana alone":
             usually_kana.add(sid)
@@ -88,6 +115,7 @@ def main(db_path, out_path):
 
     candidates = defaultdict(dict)  # key -> {(kana, kanji): score}
     meaning = {}
+    info = {}  # (key, pair) -> (role, context)
     for idseq, kanas in kana_by_entry.items():
         for k in kanas:
             k[0] = priority_rank(knp.get(k[1], []))
@@ -104,10 +132,21 @@ def main(db_path, out_path):
         # Basic everyday words tend to have many senses; use that as a tiebreaker.
         rank -= min(len(all_senses), 10)
         senses = all_senses[:MAX_SENSES]
+        context = []
+        for sid in all_senses[:8]:
+            for gl in glosses.get(sid, []):
+                for w in WORD.findall(gl.lower()):
+                    if w not in STOP and w not in context:
+                        context.append(w)
+        context = context[: MAX_CONTEXT + 4]
+        current_pos = []
         kanji = ""
         if good_kanji and not (senses and senses[0] in usually_kana):
             kanji = min(good_kanji, key=lambda k: (k[0] is None, k[0] or 0, k[1]))[2]
         for si, sid in enumerate(senses):
+            # In JMdict a sense without its own part of speech inherits the previous one.
+            if pos_of.get(sid):
+                current_pos = pos_of[sid]
             for gi, gl in enumerate(glosses.get(sid, [])[:4]):
                 for key, exact in keys_for(gl):
                     score = rank + si * 16 + gi * 6 + (0 if exact else 6)
@@ -116,6 +155,8 @@ def main(db_path, out_path):
                     if old is None or score < old:
                         candidates[key][pair] = score
                         meaning[(key, pair)] = glosses[sid][0]
+                        ctx = [w for w in context if w != key][:MAX_CONTEXT]
+                        info[(key, pair)] = (role_of(gl, current_pos), " ".join(ctx))
 
     overrides = defaultdict(list)
     import os
@@ -124,22 +165,29 @@ def main(db_path, out_path):
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
-            key, kana, kanji, m = line.rstrip("\n").split("\t")
-            overrides[key].append((kana, kanji, m))
+            parts = line.rstrip("\n").split("\t")
+            key, kana, kanji, m = parts[:4]
+            role = parts[4] if len(parts) > 4 else ("v" if m.startswith("to ") else "n")
+            overrides[key].append((kana, kanji, m, role))
 
     lines = 0
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         for key in sorted(set(candidates) | set(overrides)):
             written = set()
-            for kana, kanji, m in overrides.get(key, []):
-                f.write(f"{key}\t{kana}\t{kanji}\t{m}\n")
+            for kana, kanji, m, role in overrides.get(key, []):
+                ctx = ""
+                for (k2, pair), (r2, c2) in ((k, v) for k, v in info.items() if k[0] == key):
+                    if pair[0] == kana:
+                        ctx = c2
+                f.write(f"{key}\t{kana}\t{kanji}\t{m}\t{role}\t{ctx}\n")
                 written.add(kana)
                 lines += 1
             best = sorted(candidates.get(key, {}).items(), key=lambda kv: kv[1])
             best = [b for b in best if b[0][0] not in written][: MAX_PER_KEY - len(written)]
             for (kana, kanji), _ in best:
                 m = meaning[(key, (kana, kanji))].replace("\t", " ")
-                f.write(f"{key}\t{kana}\t{kanji}\t{m}\n")
+                role, ctx = info[(key, (kana, kanji))]
+                f.write(f"{key}\t{kana}\t{kanji}\t{m}\t{role}\t{ctx}\n")
                 lines += 1
     print(f"{len(candidates)} English keys, {lines} lines -> {out_path}")
 

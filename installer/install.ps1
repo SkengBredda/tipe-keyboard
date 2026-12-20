@@ -41,6 +41,9 @@ if ($Elevated) {
         Get-ChildItem $target -Filter '*.old-*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
         Copy-Dll 'tipe.dll'
         Copy-Dll 'tipe32.dll'
+        Get-Process tipe-tray -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 300
+        Copy-Dll 'tipe-tray.exe'
         Copy-Item (Join-Path $here 'uninstall.ps1') $target -Force
         Copy-Item (Join-Path $here 'Uninstall.cmd') $target -Force -ErrorAction SilentlyContinue
         Register-Dll "$env:SystemRoot\System32\regsvr32.exe" (Join-Path $target 'tipe.dll')
@@ -68,8 +71,17 @@ if ($p.ExitCode -ne 0) {
 # Add Tipe to this user's keyboards (runs as you, not as administrator).
 Start-Process "$env:SystemRoot\System32\rundll32.exe" -Wait -ArgumentList ('"' + (Join-Path $target 'tipe.dll') + '",EnableForUser')
 Write-Log 'Added Tipe to your keyboard list'
+
+# Start the tray icon now and whenever you sign in.
+$tray = Join-Path $target 'tipe-tray.exe'
+if (Test-Path $tray) {
+    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Tipe' -Value "`"$tray`""
+    Start-Process $tray
+    Write-Log 'Started the Tipe tray icon'
+}
 Write-Host ''
 Write-Host 'Tipe is installed.'
 Write-Host 'Close and reopen any apps that were open (or sign out and back in), so they pick Tipe up.'
+Write-Host 'The Tipe icon (a blue square with a Japanese letter) is in the system tray; it may be under the ^ arrow. Click it for settings.'
 Write-Host 'Then press Win + Space, pick "Tipe Japanese helper", and type English.'
 Write-Host 'If it is not in the list, add it in Settings > Time & language > Language & region > your English language > Language options > Add a keyboard.'

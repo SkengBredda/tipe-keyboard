@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tipe-core = { path = "../core" }
+tipe-settings = { path = "../settings" }
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.58"

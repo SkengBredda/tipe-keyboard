@@ -2,7 +2,7 @@
 
 Tipe is a Windows input method for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese for the word you just typed. Click a line in the bubble to swap the English word for that Japanese.
 
-Status: milestone 1 (early test build for Windows 11).
+Status: milestone 2 (test build for Windows 11).
 
 ## Try it on Windows 11
 
@@ -21,15 +21,21 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 - Kana first by default, plus kanji and romaji; two-word phrases such as "thank you"
 - Click to insert any of the three forms
 - Plural and verb endings ("cats", "running", "studied") map to the base word
+- Context: the words earlier in the sentence pick the right meaning ("I like to play" gives 遊ぶ, "we watched a play" gives 芝居, "river bank" gives 岸)
+- Suggestions: while you type, the bubble offers whole words that start with your letters, and after a space it offers words you often type next. They learn from your own typing, which is kept only on your PC in `%APPDATA%\Tipe\history.txt`
+- Tray icon: a blue あ icon in the system tray (it may be under the ^ arrow). Click it for settings: which form shows first, show all forms, context, suggestions, learning, pause, and clear learned words. Right-click to pause Tipe quickly
 
-Planned next: word suggestions that learn from your typing, themes with background pictures, sentence translation, online refresh, and Linux (Zorin OS).
+Planned next: themes with background pictures, sentence translation, online refresh, and Linux (Zorin OS).
 
 ## Layout
 
 - `core/`: shared Rust library: word lookup, kana to romaji, finding the word before the cursor
 - `windows/`: the Windows input method, a Text Services Framework (TSF) text service
+- `settings/`: settings shared by the input method and the tray app (stored in `HKEY_CURRENT_USER\Software\Tipe`)
+- `tray/`: the tray icon and settings window
 - `installer/`: install and uninstall scripts
 - `data/en-ja.tsv`: the bundled word list, built by `tools/build_dict.py` from JMdict
+- `data/en-freq.tsv`: English word frequencies for suggestions, built by `tools/build_freq.py` from wordfreq
 - `tools/overrides.tsv`: hand-picked first answers for very common words
 
 ## Building
@@ -37,6 +43,7 @@ Planned next: word suggestions that learn from your typing, themes with backgrou
 ```
 cargo test -p tipe-core
 cargo build --release -p tipe-windows --target x86_64-pc-windows-msvc
+cargo build --release -p tipe-tray --target x86_64-pc-windows-msvc
 ```
 
 Every push to `main` builds the Windows DLLs on GitHub Actions; tags starting with `v` publish a release.
@@ -48,3 +55,5 @@ Full plan: https://claude.ai/artifact/PGFp7DhQwyfQjq5PyshUoV
 Tipe's code is released under the [MIT License](LICENSE).
 
 The word list is derived from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), by the Electronic Dictionary Research and Development Group, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `data/en-ja.tsv` is shared under the same licence.
+
+The word frequencies in `data/en-freq.tsv` come from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and are shared under the same licence.
