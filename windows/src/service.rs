@@ -237,10 +237,20 @@ impl TextService {
             .skip(1)
             .take(3)
             .map(|e| {
-                if e.kanji.is_empty() {
+                let word = if e.kanji.is_empty() {
                     e.kana.clone()
                 } else {
-                    format!("{} ({})", e.kana, e.kanji)
+                    format!("{} {}", e.kana, e.kanji)
+                };
+                // Show what each alternative means when it is narrower than the typed word,
+                // so ごちそうさま reads as "thank you (for the meal)", not a general thanks.
+                let plain = e.meaning.eq_ignore_ascii_case(&found.phrase)
+                    || e.meaning
+                        .eq_ignore_ascii_case(&format!("to {}", found.phrase));
+                if plain {
+                    word
+                } else {
+                    format!("{word} ({})", e.meaning)
                 }
             })
             .collect();
@@ -256,7 +266,7 @@ impl TextService {
         let footer = if others.is_empty() {
             String::new()
         } else {
-            format!("Also: {}", others.join(", "))
+            format!("Also: {}", others.join(";  "))
         };
         let rect = found.rect.or_else(|| caret_rect_fallback(ctx));
         bubble.show(header, lines, footer, rect);
