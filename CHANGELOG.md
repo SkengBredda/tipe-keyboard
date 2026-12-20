@@ -8,7 +8,7 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 - Each new version is published on GitHub as a release (`build-N`), so the latest one can always be downloaded from the [releases page](https://github.com/SkengBredda/tipe-keyboard/releases/latest). (194e3cd)
 - The tray app checks for a newer version a minute after it starts and then once a day. It shows a Windows notification when one is available. (194e3cd)
 - In settings: the version you have, **Check for updates** and **Install update**. Installing downloads the new version and runs its installer, which asks for admin rights. (194e3cd)
-- This changelog.
+- This changelog, also included in the download. (9934b04)
 
 ### Changed
 - The README now points to the latest release instead of the Actions page. (194e3cd)
