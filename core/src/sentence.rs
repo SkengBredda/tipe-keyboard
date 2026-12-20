@@ -8,6 +8,10 @@ use crate::dict::{Dictionary, Entry};
 const SKIP: &[&str] = &[
     "a", "an", "the", "to", "of", "is", "am", "are", "was", "were", "be", "been", "being", "do",
     "does", "did", "'s", "will", "would", "shall", "that", "which", "than", "so",
+    // Prepositions and joining words become particles in Japanese, which a word-by-word
+    // list can't place correctly, so they are left out rather than shown wrongly.
+    "on", "in", "at", "by", "for", "with", "from", "as", "and", "or", "but", "into", "onto",
+    "about",
 ];
 
 /// One word of the sentence and the Japanese picked for it.
