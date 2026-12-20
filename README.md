@@ -6,7 +6,7 @@ Status: milestone 1 (early test build for Windows 11).
 
 ## Try it on Windows 11
 
-1. Download `Tipe-windows.zip` from the latest [release](https://github.com/SkengBredda/tipe-keyboard/releases) and extract it (right-click, Extract All).
+1. Open the newest green run on the [Actions page](https://github.com/SkengBredda/tipe-keyboard/actions/workflows/build.yml), download **Tipe-windows** under Artifacts (you need to be signed in to GitHub), and extract it (right-click, Extract All).
 2. Double-click `Install.cmd` and allow the administrator prompt.
 3. Press **Win + Space** and pick **Tipe Japanese helper**.
 4. Type an English word in Notepad, a browser or a chat app. The bubble shows the kana, the kanji and the romaji. Click one to put it in place of the English word.
