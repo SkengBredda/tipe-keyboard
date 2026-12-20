@@ -436,17 +436,48 @@ impl Bubble {
             }
             SetBkMode(mem, TRANSPARENT);
 
-            let draw = |text: &str, font: HFONT, color: COLORREF, mut rect: RECT| {
+            // Over a picture, text gets a soft outline in the theme colour so it stays
+            // readable on bright and dark parts alike.
+            let halo = st.picture.is_some();
+            let text_at = |text: &str, font: HFONT, color: COLORREF, rect: RECT, flags| {
                 let old = SelectObject(mem, font);
+                let t = wide(text);
+                if halo {
+                    SetTextColor(mem, bg_c);
+                    for (dx, dy) in [
+                        (-1, 0),
+                        (1, 0),
+                        (0, -1),
+                        (0, 1),
+                        (-1, -1),
+                        (1, 1),
+                        (-1, 1),
+                        (1, -1),
+                    ] {
+                        let mut r = RECT {
+                            left: rect.left + dx,
+                            right: rect.right + dx,
+                            top: rect.top + dy,
+                            bottom: rect.bottom + dy,
+                        };
+                        let mut t = t.clone();
+                        DrawTextW(mem, &mut t, &mut r, flags);
+                    }
+                }
                 SetTextColor(mem, color);
-                let mut t = wide(text);
-                DrawTextW(
-                    mem,
-                    &mut t,
-                    &mut rect,
+                let mut r = rect;
+                let mut t = t;
+                DrawTextW(mem, &mut t, &mut r, flags);
+                SelectObject(mem, old);
+            };
+            let draw = |text: &str, font: HFONT, color: COLORREF, rect: RECT| {
+                text_at(
+                    text,
+                    font,
+                    color,
+                    rect,
                     DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS,
                 );
-                SelectObject(mem, old);
             };
             draw(&c.header, fonts.header, muted_c, c.header_rect);
             if let Some(y) = c.divider_y {
@@ -488,17 +519,13 @@ impl Bubble {
                 );
             }
             if !c.footer.is_empty() {
-                let old = SelectObject(mem, fonts.label);
-                SetTextColor(mem, muted_c);
-                let mut t = wide(&c.footer);
-                let mut rect = c.footer_rect;
-                DrawTextW(
-                    mem,
-                    &mut t,
-                    &mut rect,
+                text_at(
+                    &c.footer,
+                    fonts.label,
+                    muted_c,
+                    c.footer_rect,
                     DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS,
                 );
-                SelectObject(mem, old);
             }
             let _ = BitBlt(dc, 0, 0, c.width, c.height, mem, 0, 0, SRCCOPY);
             SelectObject(mem, old_bmp);
