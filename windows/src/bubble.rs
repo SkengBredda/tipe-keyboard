@@ -309,15 +309,31 @@ impl Bubble {
                 l.kind = Kind::Form { big: false };
             }
         }
-        lines.insert(
-            0,
-            Line {
-                label: "sentence".into(),
-                insert: text,
-                kind: Kind::Form { big: true },
-                replace: false,
-            },
-        );
+        // The reply is the Japanese, then (when known) its kana and romaji.
+        let mut parts = text.lines();
+        let japanese = parts.next().unwrap_or("").to_string();
+        let mut top = vec![Line {
+            label: "sentence".into(),
+            insert: japanese,
+            kind: Kind::Form { big: true },
+            replace: false,
+        }];
+        for label in ["reading", "romaji"] {
+            if let Some(p) = parts.next().filter(|p| !p.trim().is_empty()) {
+                top.push(Line {
+                    label: label.into(),
+                    insert: p.to_string(),
+                    kind: Kind::Form { big: false },
+                    replace: false,
+                });
+            }
+        }
+        // The word-by-word lines follow, labelled as such.
+        for l in &mut lines {
+            l.label = format!("{} (words)", l.label);
+        }
+        top.extend(lines);
+        let lines = top;
         let header = "Sentence translation (offline, may not be perfect)".to_string();
         self.show(
             header,

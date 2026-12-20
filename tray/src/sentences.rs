@@ -1,8 +1,9 @@
 //! The offline sentence translator, served to the input method over a named pipe so the
 //! model is loaded once, here, and never inside the apps you type in.
 //!
-//! Protocol: one message in (the English sentence, UTF-8), one message out (the Japanese,
-//! UTF-8; empty when the translator isn't installed or failed).
+//! Protocol: one message in (the English sentence, UTF-8), one message out (UTF-8: the
+//! Japanese, then its kana and its romaji on the next lines when they could be worked
+//! out; empty when the translator isn't installed or failed).
 
 use std::os::windows::process::CommandExt;
 use std::sync::Mutex;
@@ -184,8 +185,15 @@ fn translate(translator: &mut Option<tipe_translate::Translator>, english: &str)
             }
         }
     }
-    translator
+    let japanese = translator
         .as_mut()
         .and_then(|t| t.translate(english).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if japanese.is_empty() {
+        return japanese;
+    }
+    match crate::reading::read(&japanese) {
+        Some((kana, romaji)) => format!("{japanese}\n{kana}\n{romaji}"),
+        None => japanese,
+    }
 }
