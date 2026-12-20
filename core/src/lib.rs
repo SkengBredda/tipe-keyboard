@@ -39,7 +39,13 @@ impl Entry {
                     self.kanji.to_string()
                 }
             }
-            Form::Romaji => romaji::to_romaji(self.kana),
+            // Greetings end in the particle は, said "wa".
+            Form::Romaji => match self.kana.strip_suffix("は") {
+                Some(stem) if stem.ends_with("こんにち") || stem.ends_with("こんばん") => {
+                    romaji::to_romaji(stem) + "wa"
+                }
+                _ => romaji::to_romaji(self.kana),
+            },
         }
     }
 }

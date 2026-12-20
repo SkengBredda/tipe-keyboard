@@ -49,8 +49,11 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
         let surface = t.surface.as_ref().to_string();
         let details: Vec<String> = t.details().iter().map(|d| d.to_string()).collect();
         // IPADIC splits 二人 into 二 + 人; keep them together for the reading ふたり.
+        // Not after another digit: 十二人 is じゅうににん.
+        let after_number =
+            words.len() >= 2 && words[words.len() - 2].1.get(1).is_some_and(|d| d == "数");
         if let Some(last) = words.last_mut() {
-            if surface == "人" && (last.0 == "一" || last.0 == "二") {
+            if surface == "人" && !after_number && (last.0 == "一" || last.0 == "二") {
                 last.0.push('人');
                 continue;
             }
@@ -92,7 +95,12 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
             (_, "こんばんは") => "こんばんわ".to_string(),
             _ => reading,
         };
-        let joins = pos == "助動詞"
+        // です and だ read better as their own word ("hitorigurashi desu").
+        let copula = matches!(
+            surface.as_str(),
+            "です" | "でした" | "でしょ" | "だ" | "だっ"
+        );
+        let joins = (pos == "助動詞" && !copula)
             || (pos == "助詞" && sub == "接続助詞")
             || sub == "接尾"
             || pos == "記号"
