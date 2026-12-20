@@ -18,8 +18,8 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 - Two builds published in the same second could hide the newer one from **Check for updates**. Tipe now picks the highest build number, and builds publish one at a time.
 - The tray icon's tooltip says when an update is available, in case Windows holds the pop-up back (for example with Do not disturb on). Tipe also notes in %TEMP%\tipe-tray.log whether Windows accepted the pop-up.
 - After an update, the installer window closes by itself (it stays open only if something went wrong).
-- **Quit Tipe** (was "Quit tray icon") now stops the bubbles too, not just the tray icon. They come back when Tipe starts again, for example when you sign in.
-- After an update, Tipe names the open apps that still use the old version (for example Discord or Explorer) and asks you to close and reopen them. Those apps ignore new settings, such as **Pause Tipe**, until you do.
+- **Quit Tipe** (was "Quit tray icon") now stops the bubbles too, not just the tray icon. They come back when Tipe starts again, for example when you sign in. (68841b7)
+- After an update, Tipe names the open apps that still use the old version (for example Discord or Explorer) and asks you to close and reopen them. Those apps ignore new settings, such as **Pause Tipe**, until you do. (68841b7)
 
 ## Step 6: Updates when online (2026-12-20)
 
