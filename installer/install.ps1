@@ -61,16 +61,31 @@ Get-ChildItem $here -File | Unblock-File -ErrorAction SilentlyContinue
 
 # Apps that have the old Tipe loaded keep it until they are closed: note which ones,
 # so the tray can say which to reopen.
-$open = foreach ($dll in 'tipe.dll', 'tipe32.dll') {
+$skip = 'tipe-tray', 'powershell', 'pwsh', 'rundll32', 'WindowsTerminal', 'OpenConsole', 'conhost', 'cmd'
+# Parts of Windows itself: these can't simply be reopened, so they need a sign-out.
+$system = 'explorer', 'SearchHost', 'SearchApp', 'StartMenuExperienceHost', 'ShellExperienceHost', 'TextInputHost', 'sihost', 'ctfmon'
+$friendly = @{ explorer = 'File Explorer'; SearchHost = 'Windows Search'; SearchApp = 'Windows Search'; msedge = 'Edge';
+    steamwebhelper = 'Steam'; steam = 'Steam'; chrome = 'Chrome'; firefox = 'Firefox'; notepad = 'Notepad' }
+$procs = foreach ($dll in 'tipe.dll', 'tipe32.dll') {
     tasklist /m $dll /fo csv /nh 2>$null | ConvertFrom-Csv -Header Image, Id, Modules |
-        Where-Object { $_.Image -like '*.exe' -and $_.Image -notin 'tipe-tray.exe', 'powershell.exe', 'rundll32.exe' } |
-        ForEach-Object { $_.Image -replace '\.exe$', '' }
+        Where-Object { $_.Image -like '*.exe' } |
+        ForEach-Object { [pscustomobject]@{ Name = ($_.Image -replace '\.exe$', ''); Id = [int]$_.Id } }
 }
-$open = @($open | Sort-Object -Unique)
+$procs = @($procs | Where-Object { $_.Name -notin $skip })
+$needsSignOut = @($procs | Where-Object { $_.Name -in $system }).Count -gt 0
+$open = @($procs | Where-Object { $_.Name -notin $system -or $friendly.ContainsKey($_.Name) } | ForEach-Object {
+    if ($friendly.ContainsKey($_.Name)) { $friendly[$_.Name] }
+    else {
+        $d = (Get-Process -Id $_.Id -ErrorAction SilentlyContinue).Description
+        if ($d) { $d } else { $_.Name }
+    }
+} | Sort-Object -Unique)
 $restartFile = Join-Path $env:LOCALAPPDATA 'Tipe\restart-apps.txt'
 if ($open.Count -gt 0) {
     New-Item -ItemType Directory -Force -Path (Split-Path $restartFile) | Out-Null
-    Set-Content -Path $restartFile -Value $open -Encoding UTF8
+    $lines = @($open)
+    if ($needsSignOut) { $lines = @('SIGNOUT') + $lines }
+    Set-Content -Path $restartFile -Value $lines -Encoding UTF8
     Write-Log "Apps using the old Tipe: $($open -join ', ')"
 } else {
     Remove-Item $restartFile -ErrorAction SilentlyContinue
@@ -100,7 +115,8 @@ Write-Host ''
 Write-Host 'Tipe is installed.'
 if ($open.Count -gt 0) {
     Write-Host "These apps still use the old Tipe until you close and reopen them: $($open -join ', ')."
-    Write-Host 'Signing out and back in does all of them at once.'
+    if ($needsSignOut) { Write-Host 'File Explorer and Windows Search only reload when you sign out and back in (or restart), which does all of them at once.' }
+    else { Write-Host 'Signing out and back in does all of them at once.' }
 } else {
     Write-Host 'Close and reopen any apps that were open (or sign out and back in), so they pick Tipe up.'
 }

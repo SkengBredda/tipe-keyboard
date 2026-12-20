@@ -279,23 +279,39 @@ pub(crate) mod app {
             return;
         };
         let _ = std::fs::remove_file(&path);
-        let apps: Vec<&str> = list
+        let mut apps: Vec<&str> = list
             .lines()
             .map(|l| l.trim_start_matches('\u{feff}').trim())
             .filter(|l| !l.is_empty())
             .collect();
-        if apps.is_empty() {
+        // Parts of Windows (File Explorer, Search) only reload after signing out.
+        let sign_out = apps.first() == Some(&"SIGNOUT");
+        if sign_out {
+            apps.remove(0);
+        }
+        if apps.is_empty() && !sign_out {
             return;
         }
         let Some(mut data) = icon_data() else { return };
         data.uFlags |= NIF_INFO;
         let title: Vec<u16> = "Tipe updated".encode_utf16().collect();
-        let mut text = format!(
-            "Close and reopen these apps to use the new version: {}. Or sign out and back in.",
-            apps.join(", ")
-        );
+        let mut text = if sign_out {
+            format!(
+                "Sign out and back in, or restart, to use the new version everywhere. Still on the old one: {}.",
+                apps.join(", ")
+            )
+        } else {
+            format!(
+                "Close and reopen these apps to use the new version: {}. Or sign out and back in.",
+                apps.join(", ")
+            )
+        };
         if text.encode_utf16().count() > 250 {
-            text = "Close and reopen the apps you type in to use the new version, or sign out and back in.".into();
+            text = if sign_out {
+                "Sign out and back in, or restart, so every app uses the new version.".into()
+            } else {
+                "Close and reopen the apps you type in to use the new version, or sign out and back in.".into()
+            };
         }
         let text: Vec<u16> = text.encode_utf16().collect();
         data.szInfoTitle[..title.len()].copy_from_slice(&title);
