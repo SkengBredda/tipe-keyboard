@@ -7,7 +7,7 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 ### Added
 - The settings window uses your bubble theme: background, text, tabs and title bar. Dark themes get dark buttons and dropdowns too. Changing the theme recolours the window straight away.
 - Settings are split into tabs: **Bubble**, **Typing**, **Look** and **Translator & updates**. **Pause Tipe** sits at the top, above the tabs.
-- A preview bubble on the **Look** tab shows the theme's colours.
+- A preview bubble on the **Look** tab shows the theme's colours. (e79a133)
 
 ### Changed
 - Buttons that can't do anything are hidden: **Download sentence translator** once it's installed, **Install update** until there is one, and **Remove picture** when there's no picture.
