@@ -32,12 +32,16 @@ mod app {
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::Controls::Dialogs::{
+        GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    };
     use windows::Win32::UI::Controls::{
         CheckDlgButton, IsDlgButtonChecked, BST_CHECKED, BST_UNCHECKED,
     };
     use windows::Win32::UI::HiDpi::{
         GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
     };
+    use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
     use windows::Win32::UI::Shell::{
         Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
         NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
@@ -54,6 +58,10 @@ mod app {
         WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WM_SETFONT, WM_TIMER,
         WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_GROUP, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
         WS_TABSTOP, WS_VISIBLE,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetDlgItem, CBN_SELCHANGE, CBS_DROPDOWNLIST, CB_ADDSTRING, CB_GETCURSEL, CB_SETCURSEL,
+        MB_ICONWARNING, MB_OK, WS_VSCROLL,
     };
 
     const TRAY_CLASS: PCWSTR = w!("TipeTrayWindow");
@@ -78,6 +86,11 @@ mod app {
     const COUNT_TIMER: usize = 1;
     const ID_CLEAR: i32 = 121;
     const ID_CLOSE: i32 = 122;
+    const ID_THEME: i32 = 130;
+    const ID_PICK: i32 = 131;
+    const ID_NO_PICTURE: i32 = 132;
+    const ID_FADE: i32 = 133;
+    const FADES: [u32; 6] = [0, 30, 45, 60, 75, 90];
 
     struct App {
         instance: HINSTANCE,
@@ -601,6 +614,76 @@ mod app {
         unsafe {
             let _ = CheckDlgButton(hwnd, form_id, BST_CHECKED);
         }
+        // Look: theme colours and a background picture.
+        y += px(10.0);
+        control(
+            hwnd,
+            static_class,
+            "Bubble theme:",
+            WINDOW_STYLE(0),
+            0,
+            (left, y + px(3.0), px(110.0), px(22.0)),
+        );
+        let dropdown = WINDOW_STYLE(CBS_DROPDOWNLIST as u32) | WS_VSCROLL | WS_TABSTOP | WS_GROUP;
+        let themes = control(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            dropdown,
+            ID_THEME,
+            (left + px(120.0), y, px(150.0), px(200.0)),
+        );
+        for (name, _) in tipe_settings::THEMES {
+            add_item(themes, name);
+        }
+        select_item(themes, settings.theme as usize);
+        y += row + px(6.0);
+        let push = WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP;
+        control(
+            hwnd,
+            button,
+            "Choose picture...",
+            push,
+            ID_PICK,
+            (left, y, px(150.0), px(30.0)),
+        );
+        let remove = control(
+            hwnd,
+            button,
+            "Remove picture",
+            push,
+            ID_NO_PICTURE,
+            (left + px(160.0), y, px(140.0), px(30.0)),
+        );
+        unsafe {
+            let _ = EnableWindow(remove, settings.background);
+        }
+        y += px(38.0);
+        control(
+            hwnd,
+            static_class,
+            "Picture fade:",
+            WINDOW_STYLE(0),
+            0,
+            (left, y + px(3.0), px(110.0), px(22.0)),
+        );
+        let fades = control(
+            hwnd,
+            w!("COMBOBOX"),
+            "",
+            dropdown,
+            ID_FADE,
+            (left + px(120.0), y, px(150.0), px(200.0)),
+        );
+        for f in FADES {
+            add_item(fades, &format!("{f}%"));
+        }
+        let fade_index = FADES
+            .iter()
+            .position(|f| *f >= settings.background_fade)
+            .unwrap_or(FADES.len() - 1);
+        select_item(fades, fade_index);
+        y += row + px(4.0);
         y += px(10.0);
         control(
             hwnd,
@@ -611,7 +694,6 @@ mod app {
             (left, y, width, px(22.0)),
         );
         y += px(28.0);
-        let push = WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP;
         control(
             hwnd,
             button,
@@ -666,6 +748,95 @@ mod app {
         }
     }
 
+    fn add_item(combo: HWND, text: &str) {
+        let t = HSTRING::from(text);
+        unsafe {
+            SendMessageW(combo, CB_ADDSTRING, WPARAM(0), LPARAM(t.as_ptr() as isize));
+        }
+    }
+
+    fn select_item(combo: HWND, index: usize) {
+        unsafe {
+            SendMessageW(combo, CB_SETCURSEL, WPARAM(index), LPARAM(0));
+        }
+    }
+
+    fn selected(hwnd: HWND, id: i32) -> Option<usize> {
+        unsafe {
+            let combo = GetDlgItem(hwnd, id).ok()?;
+            let i = SendMessageW(combo, CB_GETCURSEL, WPARAM(0), LPARAM(0)).0;
+            (i >= 0).then_some(i as usize)
+        }
+    }
+
+    /// Lets the user pick a picture, then keeps a copy of it for the bubble.
+    fn choose_picture(hwnd: HWND) {
+        let mut file = [0u16; 1024];
+        let filter: Vec<u16> =
+            "Pictures\0*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp;*.heic;*.tif;*.tiff\0All files\0*.*\0\0"
+                .encode_utf16()
+                .collect();
+        let mut ofn = OPENFILENAMEW {
+            lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: hwnd,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            lpstrFile: windows::core::PWSTR(file.as_mut_ptr()),
+            nMaxFile: file.len() as u32,
+            lpstrTitle: w!("Choose a background picture for Tipe"),
+            Flags: OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY,
+            ..Default::default()
+        };
+        if !unsafe { GetOpenFileNameW(&mut ofn) }.as_bool() {
+            return;
+        }
+        let len = file.iter().position(|c| *c == 0).unwrap_or(file.len());
+        let chosen = std::path::PathBuf::from(String::from_utf16_lossy(&file[..len]));
+        let copied = (|| {
+            let size = std::fs::metadata(&chosen).ok()?.len();
+            if size > 30 * 1024 * 1024 {
+                return None;
+            }
+            let dest = tipe_settings::background_path()?;
+            std::fs::create_dir_all(dest.parent()?).ok()?;
+            std::fs::copy(&chosen, &dest).ok()
+        })();
+        if copied.is_none() {
+            unsafe {
+                MessageBoxW(
+                    hwnd,
+                    w!("Tipe couldn't use that picture. Try a PNG or JPEG under 30 MB."),
+                    w!("Tipe"),
+                    MB_OK | MB_ICONWARNING,
+                );
+            }
+            return;
+        }
+        let mut s = tipe_settings::load();
+        s.background = true;
+        s.background_version = s.background_version.wrapping_add(1);
+        let _ = tipe_settings::save(&s);
+        unsafe {
+            if let Ok(remove) = GetDlgItem(hwnd, ID_NO_PICTURE) {
+                let _ = EnableWindow(remove, true);
+            }
+        }
+    }
+
+    fn remove_picture(hwnd: HWND) {
+        if let Some(p) = tipe_settings::background_path() {
+            let _ = std::fs::remove_file(p);
+        }
+        let mut s = tipe_settings::load();
+        s.background = false;
+        s.background_version = s.background_version.wrapping_add(1);
+        let _ = tipe_settings::save(&s);
+        unsafe {
+            if let Ok(remove) = GetDlgItem(hwnd, ID_NO_PICTURE) {
+                let _ = EnableWindow(remove, false);
+            }
+        }
+    }
+
     fn checked(hwnd: HWND, id: i32) -> bool {
         unsafe { IsDlgButtonChecked(hwnd, id) == BST_CHECKED.0 }
     }
@@ -686,6 +857,12 @@ mod app {
             learn: checked(hwnd, ID_LEARN),
             paused: checked(hwnd, ID_PAUSE),
             history_version: old.history_version,
+            theme: selected(hwnd, ID_THEME).map_or(old.theme, |i| i as u32),
+            background: old.background,
+            background_version: old.background_version,
+            background_fade: selected(hwnd, ID_FADE)
+                .and_then(|i| FADES.get(i).copied())
+                .unwrap_or(old.background_fade),
         };
         let _ = tipe_settings::save(&s);
         refresh_icon();
@@ -715,7 +892,7 @@ mod app {
     fn update_count(hwnd: HWND) {
         let label = count_text();
         unsafe {
-            if let Ok(count) = windows::Win32::UI::WindowsAndMessaging::GetDlgItem(hwnd, ID_COUNT) {
+            if let Ok(count) = GetDlgItem(hwnd, ID_COUNT) {
                 let mut buf = [0u16; 128];
                 let n = windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(count, &mut buf);
                 if String::from_utf16_lossy(&buf[..n.max(0) as usize]) != label {
@@ -734,7 +911,15 @@ mod app {
         match msg {
             WM_COMMAND => {
                 let id = (wparam.0 & 0xffff) as i32;
+                let notify = ((wparam.0 >> 16) & 0xffff) as u32;
                 match id {
+                    ID_THEME | ID_FADE => {
+                        if notify == CBN_SELCHANGE {
+                            save_from(hwnd);
+                        }
+                    }
+                    ID_PICK => choose_picture(hwnd),
+                    ID_NO_PICTURE => remove_picture(hwnd),
                     ID_CLOSE => {
                         let _ = DestroyWindow(hwnd);
                     }

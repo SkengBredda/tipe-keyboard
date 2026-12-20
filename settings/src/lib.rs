@@ -3,6 +3,9 @@
 
 use std::path::PathBuf;
 
+mod theme;
+pub use theme::{Palette, THEMES};
+
 /// Which writing form the bubble shows first (big) and in what order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FirstForm {
@@ -26,6 +29,20 @@ pub struct Settings {
     pub paused: bool,
     /// Bumped by the tray app when the learned history is cleared.
     pub history_version: u32,
+    /// Index into [`THEMES`].
+    pub theme: u32,
+    /// Show the picture at [`background_path`] behind the bubble.
+    pub background: bool,
+    /// Bumped by the tray app when a new picture is chosen, so the bubble reloads it.
+    pub background_version: u32,
+    /// How strongly the theme colour is laid over the picture, in percent (0 to 90).
+    pub background_fade: u32,
+}
+
+impl Settings {
+    pub fn palette(&self) -> &'static Palette {
+        &THEMES.get(self.theme as usize).unwrap_or(&THEMES[0]).1
+    }
 }
 
 impl Default for Settings {
@@ -38,14 +55,29 @@ impl Default for Settings {
             learn: true,
             paused: false,
             history_version: 0,
+            theme: 0,
+            background: false,
+            background_version: 0,
+            background_fade: 60,
         }
     }
 }
 
+/// Tipe's folder for per-user files: `%APPDATA%\Tipe`.
+pub fn data_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")?;
+    Some(PathBuf::from(base).join("Tipe"))
+}
+
 /// Where learned words are kept: `%APPDATA%\Tipe\history.txt`. Never leaves the PC.
 pub fn history_path() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")?;
-    Some(PathBuf::from(base).join("Tipe").join("history.txt"))
+    Some(data_dir()?.join("history.txt"))
+}
+
+/// The bubble's background picture: a copy of the file the user chose, in any format
+/// Windows can open (PNG, JPEG, BMP, GIF, ...).
+pub fn background_path() -> Option<PathBuf> {
+    Some(data_dir()?.join("background"))
 }
 
 #[cfg(windows)]
@@ -92,6 +124,10 @@ mod registry {
             learn: flag("Learn", d.learn),
             paused: flag("Paused", d.paused),
             history_version: get("HistoryVersion").unwrap_or(0),
+            theme: get("Theme").unwrap_or(d.theme),
+            background: flag("Background", d.background),
+            background_version: get("BackgroundVersion").unwrap_or(0),
+            background_fade: get("BackgroundFade").unwrap_or(d.background_fade).min(90),
         }
     }
 
@@ -121,6 +157,10 @@ mod registry {
             ("Learn", s.learn as u32),
             ("Paused", s.paused as u32),
             ("HistoryVersion", s.history_version),
+            ("Theme", s.theme),
+            ("Background", s.background as u32),
+            ("BackgroundVersion", s.background_version),
+            ("BackgroundFade", s.background_fade),
         ];
         let mut result = Ok(());
         for (name, v) in values {

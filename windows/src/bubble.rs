@@ -10,12 +10,13 @@ use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreateSolidBrush,
-    DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, GetDC, GetMonitorInfoW,
-    GetTextExtentPoint32W, InvalidateRect, MonitorFromPoint, ReleaseDC, SelectObject, SetBkMode,
-    SetTextColor, CLEARTYPE_QUALITY, DEFAULT_CHARSET, DT_CALCRECT, DT_END_ELLIPSIS, DT_LEFT,
-    DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FW_NORMAL, FW_SEMIBOLD, HDC, HFONT,
-    MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
+    AlphaBlend, BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW,
+    CreateSolidBrush, DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, GetDC,
+    GetMonitorInfoW, GetTextExtentPoint32W, InvalidateRect, MonitorFromPoint, ReleaseDC,
+    SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, AC_SRC_OVER,
+    BLENDFUNCTION, CLEARTYPE_QUALITY, DEFAULT_CHARSET, DT_CALCRECT, DT_END_ELLIPSIS, DT_LEFT,
+    DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FW_NORMAL, FW_SEMIBOLD, HALFTONE, HBRUSH,
+    HDC, HFONT, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -30,18 +31,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::com::dll_instance;
+use crate::picture::{self, Picture};
+use tipe_settings::Palette;
 
 const CLASS: PCWSTR = w!("TipeBubble");
 static CLASS_READY: AtomicBool = AtomicBool::new(false);
 
-// Colours (0x00BBGGRR).
-const BG: COLORREF = COLORREF(0x002C2120);
-const HOVER: COLORREF = COLORREF(0x00503A37);
-const BORDER: COLORREF = COLORREF(0x00604A46);
-const TEXT: COLORREF = COLORREF(0x00FFFFFF);
-const MUTED: COLORREF = COLORREF(0x00BEAAAA);
-const LABEL: COLORREF = COLORREF(0x00FFC878);
-const SUGGEST: COLORREF = COLORREF(0x0088E0A0);
+/// The bubble's look: theme colours and an optional background picture.
+struct Style {
+    palette: Palette,
+    picture: Option<Picture>,
+    /// The settings' background version the picture was loaded for (None: no picture).
+    picture_key: Option<u32>,
+    /// Percent of the theme colour laid over the picture.
+    fade: u32,
+}
 
 /// What a line in the bubble is.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -90,6 +94,7 @@ pub struct Bubble {
     hover: Cell<Option<usize>>,
     tracking: Cell<bool>,
     on_pick: RefCell<Option<PickFn>>,
+    style: RefCell<Style>,
 }
 
 type PickFn = Box<dyn Fn(String, bool)>;
@@ -197,10 +202,30 @@ impl Bubble {
                 hover: Cell::new(None),
                 tracking: Cell::new(false),
                 on_pick: RefCell::new(None),
+                style: RefCell::new(Style {
+                    palette: tipe_settings::THEMES[0].1,
+                    picture: None,
+                    picture_key: None,
+                    fade: 60,
+                }),
             });
             // The window keeps its own reference, released in WM_NCDESTROY.
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::into_raw(bubble.clone()) as _);
             Some(bubble)
+        }
+    }
+
+    /// Sets the colours, and the background picture by its settings version (None: no
+    /// picture). The picture file is only read again when the version changes.
+    pub fn set_style(&self, palette: Palette, picture: Option<u32>, fade: u32) {
+        let mut st = self.style.borrow_mut();
+        st.palette = palette;
+        st.fade = fade.min(90);
+        if st.picture_key != picture {
+            st.picture_key = picture;
+            st.picture = picture
+                .and_then(|_| tipe_settings::background_path())
+                .and_then(|p| picture::load(&p));
         }
     }
 
@@ -368,6 +393,18 @@ impl Bubble {
 
     fn paint(&self, hwnd: HWND) {
         let c = self.content.borrow();
+        let st = self.style.borrow();
+        let p = &st.palette;
+        let [bg_c, hover_c, border_c, text_c, muted_c, label_c, suggest_c] = [
+            p.background,
+            p.hover,
+            p.border,
+            p.text,
+            p.muted,
+            p.label,
+            p.suggest,
+        ]
+        .map(COLORREF);
         let s = self.scale();
         let fonts = Fonts::new(s);
         let pad = (12.0 * s).round() as i32;
@@ -384,9 +421,9 @@ impl Bubble {
                 right: c.width,
                 bottom: c.height,
             };
-            let border = CreateSolidBrush(BORDER);
+            let border = CreateSolidBrush(border_c);
             FillRect(mem, &full, border);
-            let bg = CreateSolidBrush(BG);
+            let bg = CreateSolidBrush(bg_c);
             let inner = RECT {
                 left: 1,
                 top: 1,
@@ -394,6 +431,9 @@ impl Bubble {
                 bottom: c.height - 1,
             };
             FillRect(mem, &inner, bg);
+            if let Some(pic) = &st.picture {
+                draw_picture(mem, pic, inner, bg, st.fade);
+            }
             SetBkMode(mem, TRANSPARENT);
 
             let draw = |text: &str, font: HFONT, color: COLORREF, mut rect: RECT| {
@@ -408,7 +448,7 @@ impl Bubble {
                 );
                 SelectObject(mem, old);
             };
-            draw(&c.header, fonts.header, MUTED, c.header_rect);
+            draw(&c.header, fonts.header, muted_c, c.header_rect);
             if let Some(y) = c.divider_y {
                 let line = RECT {
                     left: pad,
@@ -420,7 +460,7 @@ impl Bubble {
             }
             for (i, (line, row)) in c.lines.iter().zip(&c.rows).enumerate() {
                 if self.hover.get() == Some(i) {
-                    let hb = CreateSolidBrush(HOVER);
+                    let hb = CreateSolidBrush(hover_c);
                     FillRect(mem, row, hb);
                     let _ = DeleteObject(hb);
                 }
@@ -430,9 +470,9 @@ impl Bubble {
                     ..*row
                 };
                 let label_color = if line.kind == Kind::Suggestion {
-                    SUGGEST
+                    suggest_c
                 } else {
-                    LABEL
+                    label_c
                 };
                 draw(&line.label, fonts.label, label_color, label);
                 let text = RECT {
@@ -443,13 +483,13 @@ impl Bubble {
                 draw(
                     &line.insert,
                     if line.big() { fonts.big } else { fonts.normal },
-                    TEXT,
+                    text_c,
                     text,
                 );
             }
             if !c.footer.is_empty() {
                 let old = SelectObject(mem, fonts.label);
-                SetTextColor(mem, MUTED);
+                SetTextColor(mem, muted_c);
                 let mut t = wide(&c.footer);
                 let mut rect = c.footer_rect;
                 DrawTextW(
@@ -468,6 +508,63 @@ impl Bubble {
             let _ = DeleteDC(mem);
             let _ = EndPaint(hwnd, &ps);
         }
+    }
+}
+
+/// Fills `area` with the picture, cropped to cover it, then lays the theme colour over
+/// it at `fade` percent so the text stays readable.
+unsafe fn draw_picture(dc: HDC, pic: &Picture, area: RECT, bg: HBRUSH, fade: u32) {
+    let (aw, ah) = (area.right - area.left, area.bottom - area.top);
+    if aw <= 0 || ah <= 0 {
+        return;
+    }
+    let src = CreateCompatibleDC(dc);
+    let old = SelectObject(src, pic.bitmap);
+    // The largest part of the picture with the bubble's shape, centred.
+    let (pw, ph) = (pic.width as f32, pic.height as f32);
+    let k = (pw / aw as f32).min(ph / ah as f32);
+    let (sw, sh) = ((aw as f32 * k) as i32, (ah as f32 * k) as i32);
+    let (sx, sy) = ((pic.width - sw) / 2, (pic.height - sh) / 2);
+    SetStretchBltMode(dc, HALFTONE);
+    let _ = StretchBlt(
+        dc,
+        area.left,
+        area.top,
+        aw,
+        ah,
+        src,
+        sx,
+        sy,
+        sw.max(1),
+        sh.max(1),
+        SRCCOPY,
+    );
+    SelectObject(src, old);
+    let _ = DeleteDC(src);
+    if fade > 0 {
+        let tint = CreateCompatibleDC(dc);
+        let bmp = CreateCompatibleBitmap(dc, aw, ah);
+        let old = SelectObject(tint, bmp);
+        let _ = FillRect(
+            tint,
+            &RECT {
+                left: 0,
+                top: 0,
+                right: aw,
+                bottom: ah,
+            },
+            bg,
+        );
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: (fade.min(90) * 255 / 100) as u8,
+            AlphaFormat: 0,
+        };
+        let _ = AlphaBlend(dc, area.left, area.top, aw, ah, tint, 0, 0, aw, ah, blend);
+        SelectObject(tint, old);
+        let _ = DeleteObject(bmp);
+        let _ = DeleteDC(tint);
     }
 }
 

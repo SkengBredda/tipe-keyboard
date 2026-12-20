@@ -10,6 +10,8 @@ mod bubble;
 #[cfg(windows)]
 mod com;
 #[cfg(windows)]
+mod picture;
+#[cfg(windows)]
 mod register;
 #[cfg(windows)]
 mod service;

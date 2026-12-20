@@ -396,6 +396,12 @@ impl TextService {
         let bubble = self.state.borrow().bubble.clone();
         let Some(bubble) = bubble else { return };
         let rect = found.rect.or_else(|| caret_rect_fallback(ctx));
+        let look = self.settings.get();
+        bubble.set_style(
+            *look.palette(),
+            look.background.then_some(look.background_version),
+            look.background_fade,
+        );
         bubble.show(header, lines, footer, rect);
     }
 
