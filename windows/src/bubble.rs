@@ -439,6 +439,8 @@ impl Bubble {
             // Over a picture, text gets a soft outline in the theme colour so it stays
             // readable on bright and dark parts alike.
             let halo = st.picture.is_some();
+            // Small grey text reads better in the main text colour over a picture.
+            let muted_c = if halo { text_c } else { muted_c };
             let text_at = |text: &str, font: HFONT, color: COLORREF, rect: RECT, flags| {
                 let old = SelectObject(mem, font);
                 let t = wide(text);
