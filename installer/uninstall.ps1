@@ -4,9 +4,11 @@ $ErrorActionPreference = 'Continue'
 $target = Join-Path $env:ProgramFiles 'Tipe'
 
 if ($Elevated) {
-    & "$env:SystemRoot\System32\regsvr32.exe" /u /s (Join-Path $target 'tipe.dll')
+    Start-Process "$env:SystemRoot\System32\regsvr32.exe" -Wait -ArgumentList '/u', '/s', ('"' + (Join-Path $target 'tipe.dll') + '"')
     $wow = "$env:SystemRoot\SysWOW64\regsvr32.exe"
-    if (Test-Path $wow) { & $wow /u /s (Join-Path $target 'tipe32.dll') }
+    if (Test-Path $wow) {
+        Start-Process $wow -Wait -ArgumentList '/u', '/s', ('"' + (Join-Path $target 'tipe32.dll') + '"')
+    }
     # Files still loaded by open apps are left and can be deleted after a restart.
     Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
     exit 0

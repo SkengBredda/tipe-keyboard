@@ -66,6 +66,19 @@ jobs:
           Copy-Item LICENSE $out
           Compress-Archive -Path "$out/*" -DestinationPath dist/Tipe-windows.zip -Force
 
+      - name: Test the installer scripts
+        shell: pwsh
+        run: |
+          $clsid = '{F645E325-C0CE-472F-9813-7D97D594E1AB}'
+          powershell -NoProfile -ExecutionPolicy Bypass -File dist/Tipe-windows/install.ps1 -Elevated -Log "$env:RUNNER_TEMP\install.log"
+          $code = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\install.log"
+          if ($code -ne 0) { throw "install.ps1 failed ($code)" }
+          if (-not (Test-Path "$env:ProgramFiles\Tipe\tipe.dll")) { throw 'tipe.dll not copied' }
+          if (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid\LanguageProfile")) { throw 'not registered' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Tipe\uninstall.ps1" -Elevated
+          if (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid") { throw 'uninstall left the TSF record' }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Tipe-windows
