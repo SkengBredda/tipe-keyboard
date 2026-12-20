@@ -2,13 +2,15 @@
 
 use windows::core::{w, Result, GUID, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{BOOL, ERROR_SUCCESS, E_FAIL, MAX_PATH};
+use windows::Win32::Globalization::LocaleNameToLCID;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegSetValueExW, HKEY, HKEY_CLASSES_ROOT,
-    KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegGetValueW, RegSetValueExW, HKEY,
+    HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    RRF_RT_REG_MULTI_SZ,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayoutList, HKL};
 use windows::Win32::UI::TextServices::{
@@ -180,18 +182,23 @@ pub fn install_for_user(remove: bool) -> Result<()> {
             return Err(E_FAIL.into());
         };
         let install: InstallLayoutOrTip = std::mem::transmute(proc_);
-        // Only use languages the user already has, so Tipe never adds a new language to
-        // their list. Fall back to their current keyboard's language.
-        let mut layouts = [HKL::default(); 64];
-        let n = GetKeyboardLayoutList(Some(&mut layouts)) as usize;
-        let user_langs: Vec<u16> = layouts[..n]
-            .iter()
-            .map(|h| (h.0 as usize & 0xffff) as u16)
-            .collect();
+        // Only use languages in the user's Windows language list, so Tipe never adds a new
+        // language. (Loaded keyboard layouts are not enough: Windows often has the US
+        // layout loaded even when English (US) is not one of the user's languages.)
+        let mut user_langs = user_language_ids();
+        if user_langs.is_empty() {
+            let mut layouts = [HKL::default(); 64];
+            let n = GetKeyboardLayoutList(Some(&mut layouts)) as usize;
+            user_langs = layouts[..n]
+                .iter()
+                .map(|h| (h.0 as usize & 0xffff) as u16)
+                .collect();
+        }
         let mut langs: Vec<u16> = crate::LANG_IDS
             .iter()
             .copied()
             .filter(|l| user_langs.contains(l))
+            .take(1)
             .collect();
         if langs.is_empty() {
             langs.push(user_langs.first().copied().unwrap_or(crate::LANG_IDS[0]));
@@ -215,4 +222,34 @@ pub fn install_for_user(remove: bool) -> Result<()> {
             Err(E_FAIL.into())
         }
     }
+}
+
+/// Language ids from the user's Windows language list (Settings > Language & region), in order.
+fn user_language_ids() -> Vec<u16> {
+    let mut buf = vec![0u16; 2048];
+    let mut bytes = (buf.len() * 2) as u32;
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Control Panel\\International\\User Profile"),
+            w!("Languages"),
+            RRF_RT_REG_MULTI_SZ,
+            None,
+            Some(buf.as_mut_ptr() as *mut core::ffi::c_void),
+            Some(&mut bytes),
+        )
+    };
+    if r != ERROR_SUCCESS {
+        return Vec::new();
+    }
+    buf.truncate(bytes as usize / 2);
+    buf.split(|c| *c == 0)
+        .filter(|name| !name.is_empty())
+        .filter_map(|name| {
+            let mut z = name.to_vec();
+            z.push(0);
+            let lcid = unsafe { LocaleNameToLCID(PCWSTR(z.as_ptr()), 0) };
+            (lcid != 0).then_some((lcid & 0xffff) as u16)
+        })
+        .collect()
 }

@@ -244,7 +244,15 @@ impl TextService {
                 }
             })
             .collect();
-        let header = format!("{}  ·  {}", found.phrase, first.meaning);
+        let header = if first.meaning.eq_ignore_ascii_case(&found.phrase)
+            || first
+                .meaning
+                .eq_ignore_ascii_case(&format!("to {}", found.phrase))
+        {
+            found.phrase.clone()
+        } else {
+            format!("{}  ·  {}", found.phrase, first.meaning)
+        };
         let footer = if others.is_empty() {
             String::new()
         } else {

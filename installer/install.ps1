@@ -69,5 +69,7 @@ if ($p.ExitCode -ne 0) {
 Start-Process "$env:SystemRoot\System32\rundll32.exe" -Wait -ArgumentList ('"' + (Join-Path $target 'tipe.dll') + '",EnableForUser')
 Write-Log 'Added Tipe to your keyboard list'
 Write-Host ''
-Write-Host 'Tipe is installed. Press Win + Space and pick "Tipe Japanese helper", then type English in any app.'
+Write-Host 'Tipe is installed.'
+Write-Host 'Close and reopen any apps that were open (or sign out and back in), so they pick Tipe up.'
+Write-Host 'Then press Win + Space, pick "Tipe Japanese helper", and type English.'
 Write-Host 'If it is not in the list, add it in Settings > Time & language > Language & region > your English language > Language options > Add a keyboard.'
