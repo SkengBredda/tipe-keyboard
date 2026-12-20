@@ -20,7 +20,7 @@ jobs:
         run: rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc
 
       - name: Test the shared core
-        run: cargo test -p tipe-core
+        run: cargo test -p tipe-core -p tipe-settings -p tipe-translate
 
       - name: Build 64-bit DLL
         run: cargo build --release -p tipe-windows --target x86_64-pc-windows-msvc

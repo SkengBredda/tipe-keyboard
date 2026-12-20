@@ -44,6 +44,7 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
     let mut kana = String::new();
     // Kana of each word, with endings (auxiliaries, て, suffixes) joined to the word before.
     let mut groups: Vec<String> = Vec::new();
+    let mut prev_number = false;
     let mut words: Vec<(String, Vec<String>)> = Vec::new();
     for t in tokens.iter_mut() {
         let surface = t.surface.as_ref().to_string();
@@ -95,12 +96,14 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
             (_, "こんばんは") => "こんばんわ".to_string(),
             _ => reading,
         };
-        // です and だ read better as their own word ("hitorigurashi desu").
-        let copula = matches!(
-            surface.as_str(),
-            "です" | "でした" | "でしょ" | "だ" | "だっ"
-        );
+        // The copulas です and だ read better as their own word ("hitorigurashi desu"),
+        // but the past ending だ (飲んだ) belongs to its verb. IPADIC's conjugation type
+        // tells them apart.
+        let conj = details.get(4).map(String::as_str).unwrap_or("");
+        let copula = pos == "助動詞" && matches!(conj, "特殊・ダ" | "特殊・デス");
+        let number = pos == "名詞" && sub == "数";
         let joins = (pos == "助動詞" && !copula)
+            || (number && prev_number)
             || (pos == "助詞" && sub == "接続助詞")
             || sub == "接尾"
             || pos == "記号"
@@ -109,6 +112,7 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
             Some(last) if joins => last.push_str(&spoken),
             _ => groups.push(spoken),
         }
+        prev_number = number;
     }
     let romaji: Vec<String> = groups
         .iter()
@@ -122,4 +126,40 @@ pub fn read(japanese: &str) -> Option<(String, String)> {
         .filter(|r| !r.trim().is_empty())
         .collect();
     Some((kana, romaji.join(" ")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read;
+
+    #[test]
+    fn readings() {
+        let cases = [
+            ("ケーキが食べたい。", "keeki ga tabetai."),
+            (
+                "母は昨日私を駅と図書館に連れて行った",
+                "haha wa kinou watashi o eki to toshokan ni tsurete itta",
+            ),
+            ("銀行はどこにありますか?", "ginkou wa doko ni arimasu ka?"),
+            ("こんにちは。", "konnichiwa."),
+            ("一人暮らしです。", "hitorigurashi desu."),
+            ("二人で行く。", "futari de iku."),
+            ("十二人が来た。", "juuninin ga kita."),
+            ("水を飲んだ。", "mizu o nonda."),
+            ("本を読んだ。", "hon o yonda."),
+            ("海で泳いだ。", "umi de oyoida."),
+            ("私は学生でした。", "watashi wa gakusei deshita."),
+            ("静かだ。", "shizuka da."),
+        ];
+        let mut bad = Vec::new();
+        for (ja, want) in cases {
+            let got = read(ja).unwrap().1;
+            if got != want {
+                bad.push(format!("{ja}: got {got:?}, want {want:?}"));
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        assert_eq!(read("二人の友達").unwrap().0, "ふたりのともだち");
+        assert_eq!(read("十二人").unwrap().0, "じゅうににん");
+    }
 }

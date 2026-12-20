@@ -1829,15 +1829,15 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "candle-transformers",
+ "lindera",
  "serde_json",
+ "tipe-core",
 ]
 
 [[package]]
 name = "tipe-tray"
 version = "0.1.0"
 dependencies = [
- "lindera",
- "tipe-core",
  "tipe-settings",
  "tipe-translate",
  "windows",

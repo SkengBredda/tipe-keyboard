@@ -5,6 +5,7 @@
 //! `config.json`, `pytorch_model.bin` (or `model.safetensors`), `source.spm`,
 //! `target.spm` and `vocab.json`.
 
+pub mod reading;
 mod spm;
 
 use std::collections::HashMap;

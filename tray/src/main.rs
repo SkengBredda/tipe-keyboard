@@ -15,8 +15,6 @@ fn main() {
 }
 
 #[cfg(windows)]
-mod reading;
-#[cfg(windows)]
 mod sentences;
 
 #[cfg(windows)]

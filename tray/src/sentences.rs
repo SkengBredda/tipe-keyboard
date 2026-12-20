@@ -192,7 +192,7 @@ fn translate(translator: &mut Option<tipe_translate::Translator>, english: &str)
     if japanese.is_empty() {
         return japanese;
     }
-    match crate::reading::read(&japanese) {
+    match tipe_translate::reading::read(&japanese) {
         Some((kana, romaji)) => format!("{japanese}\n{kana}\n{romaji}"),
         None => japanese,
     }
