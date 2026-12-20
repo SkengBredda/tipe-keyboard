@@ -52,7 +52,8 @@ jobs:
           Get-ChildItem "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid" -Recurse | Select-Object -ExpandProperty Name
           $p = Start-Process "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/u', '/s', "`"$dll`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "regsvr32 /u failed: $($p.ExitCode)" }
-          if (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid\LanguageProfile") { throw 'TSF profile not removed' }
+          if (Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid") { throw 'TSF record not removed' }
+          if (Test-Path "Registry::HKEY_CLASSES_ROOT\CLSID\$clsid") { throw 'COM server not removed' }
 
       - name: Package
         shell: pwsh

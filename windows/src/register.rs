@@ -1,6 +1,6 @@
 //! Registers Tipe with COM and TSF, and adds it to the user's keyboard list.
 
-use windows::core::{w, Interface, Result, GUID, HSTRING, PCWSTR};
+use windows::core::{w, Result, GUID, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{BOOL, ERROR_SUCCESS, E_FAIL, MAX_PATH};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
@@ -13,7 +13,7 @@ use windows::Win32::System::Registry::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayoutList, HKL};
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_InputProcessorProfiles, ITfCategoryMgr,
-    ITfInputProcessorProfileMgr, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
+    ITfInputProcessorProfileMgr, ITfInputProcessorProfiles, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
     GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT, GUID_TFCAT_TIP_KEYBOARD,
 };
 
@@ -150,6 +150,18 @@ pub fn unregister() -> Result<()> {
             }
         }
     }
+    // Removes the whole TSF record for Tipe, including any leftover profile keys.
+    if let Ok(old) = unsafe {
+        CoCreateInstance::<_, ITfInputProcessorProfiles>(
+            &CLSID_TF_InputProcessorProfiles,
+            None,
+            CLSCTX_INPROC_SERVER,
+        )
+    } {
+        unsafe {
+            let _ = old.Unregister(&clsid());
+        }
+    }
     let path = HSTRING::from(format!("CLSID\\{}", clsid_string()));
     unsafe {
         let _ = RegDeleteTreeW(HKEY_CLASSES_ROOT, &path);
@@ -204,6 +216,3 @@ pub fn install_for_user(remove: bool) -> Result<()> {
         }
     }
 }
-
-#[allow(dead_code)]
-fn _assert_interface<T: Interface>() {}
