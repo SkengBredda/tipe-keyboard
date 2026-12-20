@@ -27,7 +27,7 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 
 - Themes: Night, Light, Sakura, Matcha and Ocean colours for the bubble, and your own background picture behind it (PNG, JPEG and other formats Windows can open) with an adjustable fade so the text stays readable. Choose them in the tray settings
 - Sentences: when you end a sentence with . ! or ?, the bubble shows the Japanese for each word of it, in order (a word-by-word learning aid, not a full grammatical translation). Click a line to add it after your sentence
-- Sentence translation: download the small offline translator (about 300 MB, once) from the tray settings, and the bubble also shows a grammatical Japanese translation of each finished sentence. It runs on your PC inside the tray app, so nothing you type is sent anywhere. It is good but not perfect
+- Sentence translation: download the small offline translator (about 125 MB, once) from the tray settings, and the bubble also shows a grammatical Japanese translation of each finished sentence. It runs on your PC inside the tray app, so nothing you type is sent anywhere. It is good but not perfect
 
 Planned next: online refresh, and Linux (Zorin OS).
 

@@ -264,7 +264,12 @@ impl ITfTextEditSink_Impl for TextService_Impl {
                 let ended = read_sentence(ctx, ec);
                 // A word finished by a full stop rather than a space is learned too.
                 if let (Some((p, w)), Some((sentence, _))) = (pending, &ended) {
-                    let last = sentence.rsplit(' ').next().unwrap_or("").to_lowercase();
+                    let last = sentence
+                        .trim_end_matches(['.', '!', '?'])
+                        .rsplit(' ')
+                        .next()
+                        .unwrap_or("")
+                        .to_lowercase();
                     if w == last && settings.learn {
                         learning(&settings).suggester.learn(&p, &w);
                         append_history(&p, &w);
@@ -427,7 +432,7 @@ impl TextService {
         settings: &Settings,
     ) {
         let pieces = sentence::gloss(dictionary(), sentence, settings.context);
-        if pieces.len() < 2 {
+        if pieces.is_empty() {
             self.hide();
             return;
         }

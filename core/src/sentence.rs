@@ -22,16 +22,22 @@ pub struct Piece {
 }
 
 /// If `text` (the text before the cursor) ends with a finished sentence (". ", "!", "?",
-/// with at most one space after), returns that sentence without its end mark.
+/// with at most one space after), returns that sentence with its end mark, which the
+/// translator needs ("You like coffee?" is a question).
 pub fn ended_sentence(text: &str) -> Option<&str> {
     let t = text.strip_suffix(' ').unwrap_or(text);
     let body = t.strip_suffix(['.', '!', '?'])?;
+    let mark = &t[body.len()..];
     let start = body
         .rfind(['.', '!', '?', '\n', '。', '！', '？'])
         .map(|i| i + body[i..].chars().next().map_or(1, char::len_utf8))
         .unwrap_or(0);
-    let s = body[start..].trim();
-    (s.split_whitespace().count() >= 2).then_some(s)
+    let s = body[start..].trim_start();
+    if s.trim().is_empty() || s.ends_with(' ') {
+        return None;
+    }
+    let from = t.len() - s.len() - mark.len();
+    Some(&t[from..])
 }
 
 /// The Japanese for each meaningful word of `sentence`. Two-word phrases in the
@@ -89,14 +95,15 @@ mod tests {
 
     #[test]
     fn finds_the_sentence_that_just_ended() {
-        assert_eq!(ended_sentence("Hi. I like dogs. "), Some("I like dogs"));
+        assert_eq!(ended_sentence("Hi. I like dogs. "), Some("I like dogs."));
         assert_eq!(
             ended_sentence("Where is the bank?"),
-            Some("Where is the bank")
+            Some("Where is the bank?")
         );
         assert_eq!(ended_sentence("I like dogs"), None);
-        assert_eq!(ended_sentence("Hello."), None);
+        assert_eq!(ended_sentence("Hello."), Some("Hello."));
         assert_eq!(ended_sentence("Hi.  "), None);
+        assert_eq!(ended_sentence("Hi. ."), None);
     }
 
     #[test]

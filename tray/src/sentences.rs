@@ -35,7 +35,7 @@ pub fn status() -> String {
     if installed() {
         "Sentence translator: installed (works offline)".into()
     } else {
-        "Sentence translator: not downloaded yet (about 300 MB)".into()
+        "Sentence translator: not downloaded yet (about 125 MB)".into()
     }
 }
 
