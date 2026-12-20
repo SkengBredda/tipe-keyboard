@@ -6,7 +6,8 @@ use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-const LATEST: &str = "https://api.github.com/repos/SkengBredda/tipe-keyboard/releases/latest";
+const RELEASES: &str =
+    "https://api.github.com/repos/SkengBredda/tipe-keyboard/releases?per_page=20";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// This build's number, set by GitHub Actions (0 for a local build).
@@ -72,7 +73,7 @@ pub fn check() -> bool {
                 "-H",
                 "User-Agent: Tipe",
             ])
-            .arg(LATEST)
+            .arg(RELEASES)
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .map_err(|e| e.to_string())?;
@@ -81,20 +82,29 @@ pub fn check() -> bool {
         }
         let v: serde_json::Value =
             serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-        let build: u32 = v["tag_name"]
-            .as_str()
-            .and_then(|t| t.strip_prefix("build-"))
-            .and_then(|n| n.parse().ok())
-            .ok_or("no build number")?;
-        let url = v["assets"]
+        // The highest build number wins: two builds can be published in the same second,
+        // so GitHub's "latest" isn't always the newest.
+        let (build, url) = v
             .as_array()
-            .and_then(|a| {
-                a.iter()
-                    .find(|x| x["name"] == "Tipe-windows.zip")
-                    .and_then(|x| x["browser_download_url"].as_str())
+            .ok_or("unexpected reply")?
+            .iter()
+            .filter(|r| r["draft"] != true && r["prerelease"] != true)
+            .filter_map(|r| {
+                let n: u32 = r["tag_name"]
+                    .as_str()?
+                    .strip_prefix("build-")?
+                    .parse()
+                    .ok()?;
+                let url = r["assets"]
+                    .as_array()?
+                    .iter()
+                    .find(|x| x["name"] == "Tipe-windows.zip")?["browser_download_url"]
+                    .as_str()?
+                    .to_string();
+                Some((n, url))
             })
-            .ok_or("no download")?
-            .to_string();
+            .max_by_key(|(n, _)| *n)
+            .ok_or("no builds published")?;
         Ok((build > current()).then_some((build, url)))
     })();
     with(|s| {
@@ -171,6 +181,7 @@ pub fn install() {
             std::process::Command::new("cmd")
                 .arg("/c")
                 .arg(&installer)
+                .arg("/update")
                 .current_dir(&files)
                 .spawn()
                 .map_err(|e| e.to_string())?;

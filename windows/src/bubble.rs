@@ -300,7 +300,10 @@ impl Bubble {
         if self.waiting.get() != id || !unsafe { IsWindowVisible(self.hwnd.get()) }.as_bool() {
             return;
         }
-        let footer = self.content.borrow().footer.clone();
+        // The word key only helps when there is more than one word.
+        let footer = Some(self.content.borrow().footer.clone())
+            .filter(|f| f.contains(";  "))
+            .unwrap_or_default();
         // The reply is the Japanese, then (when known) its kana and romaji. Only those
         // three lines are shown, each once; the word-by-word key stays at the bottom.
         let mut lines: Vec<Line> = Vec::new();

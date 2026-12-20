@@ -6,12 +6,17 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 
 ### Added
 - The settings window uses your bubble theme: background, text, tabs and title bar. Dark themes get dark buttons and dropdowns too. Changing the theme recolours the window straight away.
-- Settings are split into tabs: **Bubble**, **Typing**, **Look** and **Translator & updates**. **Pause Tipe** sits at the top, above the tabs.
+- Settings are split into tabs: **Bubble**, **Typing**, **Look** and **Downloads** (sentence translator and updates). **Pause Tipe** sits at the top, above the tabs.
 - A preview bubble on the **Look** tab shows the theme's colours. (e79a133)
 
 ### Changed
 - Buttons that can't do anything are hidden: **Download sentence translator** once it's installed, **Install update** until there is one, and **Remove picture** when there's no picture.
-- When a sentence's translation arrives, the bubble shows just three lines (translation, reading, romaji) without repeats, headed "Translation". The word-by-word key stays at the bottom.
+- The last tab is called **Downloads**; its old name was cut off.
+- When a sentence's translation arrives, the bubble shows just three lines (translation, reading, romaji) without repeats, headed "Translation". The word-by-word key stays at the bottom when the sentence has more than one word.
+
+### Fixed
+- Two builds published in the same second could hide the newer one from **Check for updates**. Tipe now picks the highest build number, and builds publish one at a time.
+- After an update, the installer window closes by itself (it stays open only if something went wrong).
 
 ## Step 6: Updates when online (2026-12-20)
 

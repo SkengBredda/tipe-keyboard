@@ -605,7 +605,7 @@ mod app {
         });
     }
 
-    const TABS: [&str; 4] = ["Bubble", "Typing", "Look", "Translator & updates"];
+    const TABS: [&str; 4] = ["Bubble", "Typing", "Look", "Downloads"];
     const ID_TAB0: i32 = 300;
     const ID_HEADING: i32 = 400;
     const ID_PREVIEW: i32 = 410;

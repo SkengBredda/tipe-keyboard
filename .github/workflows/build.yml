@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# Builds run one after another, so releases are published in order.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   windows:
     runs-on: windows-latest
