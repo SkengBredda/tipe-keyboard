@@ -18,16 +18,17 @@ use windows::Win32::Graphics::Gdi::{
     DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FW_NORMAL, FW_SEMIBOLD, HALFTONE, HBRUSH,
     HDC, HFONT, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
 };
+use windows::Win32::System::Pipes::CallNamedPipeW;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, LoadCursorW,
-    RegisterClassExW, SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow, CS_DROPSHADOW,
-    GWLP_USERDATA, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, MA_NOACTIVATE, SWP_NOACTIVATE,
-    SW_HIDE, SW_SHOWNOACTIVATE, WM_LBUTTONDOWN, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCDESTROY,
-    WM_PAINT, WM_SETCURSOR, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, IsWindowVisible,
+    LoadCursorW, PostMessageW, RegisterClassExW, SetCursor, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, CS_DROPSHADOW, GWLP_USERDATA, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND,
+    MA_NOACTIVATE, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, WM_APP, WM_LBUTTONDOWN,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WNDCLASSEXW,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use crate::com::dll_instance;
@@ -97,6 +98,39 @@ pub struct Bubble {
     tracking: Cell<bool>,
     on_pick: RefCell<Option<PickFn>>,
     style: RefCell<Style>,
+    /// Where the bubble was last shown, to show it again with a translation added.
+    anchor: Cell<Option<RECT>>,
+    /// The sentence translation the bubble is waiting for (0: none).
+    waiting: Cell<u64>,
+}
+
+/// Translations that came back from the tray app, by request id.
+static RESULTS: std::sync::Mutex<Vec<(u64, String)>> = std::sync::Mutex::new(Vec::new());
+static NEXT_REQUEST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+const WM_TRANSLATED: u32 = WM_APP + 21;
+
+/// Asks the tray app's offline translator for the Japanese of `english`.
+fn ask_translator(english: &str) -> Option<String> {
+    let input = english.as_bytes();
+    let mut out = vec![0u8; 16 * 1024];
+    let mut read = 0u32;
+    unsafe {
+        CallNamedPipeW(
+            w!("\\\\.\\pipe\\TipeTranslate"),
+            Some(input.as_ptr() as *const core::ffi::c_void),
+            input.len() as u32,
+            Some(out.as_mut_ptr() as *mut core::ffi::c_void),
+            out.len() as u32,
+            &mut read,
+            2000,
+        )
+        .ok()
+        .ok()?;
+    }
+    let text = String::from_utf8_lossy(&out[..read as usize])
+        .trim()
+        .to_string();
+    (!text.is_empty()).then_some(text)
 }
 
 type PickFn = Box<dyn Fn(String, bool)>;
@@ -210,6 +244,8 @@ impl Bubble {
                     picture_key: None,
                     fade: 60,
                 }),
+                anchor: Cell::new(None),
+                waiting: Cell::new(0),
             });
             // The window keeps its own reference, released in WM_NCDESTROY.
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::into_raw(bubble.clone()) as _);
@@ -231,6 +267,66 @@ impl Bubble {
         }
     }
 
+    /// Asks for a grammatical translation of `english` in the background; when it comes
+    /// back and the bubble still shows that sentence, it is added as the first line.
+    pub fn translate_sentence(&self, english: String) {
+        let id = NEXT_REQUEST.fetch_add(1, Ordering::SeqCst);
+        self.waiting.set(id);
+        let hwnd = self.hwnd.get().0 as isize;
+        std::thread::spawn(move || {
+            if let Some(text) = ask_translator(&english) {
+                if let Ok(mut r) = RESULTS.lock() {
+                    r.retain(|(i, _)| *i + 20 > id);
+                    r.push((id, text));
+                }
+                unsafe {
+                    let _ = PostMessageW(
+                        HWND(hwnd as *mut core::ffi::c_void),
+                        WM_TRANSLATED,
+                        WPARAM(id as usize),
+                        LPARAM(0),
+                    );
+                }
+            }
+        });
+    }
+
+    fn translation_arrived(&self, id: u64) {
+        let text = RESULTS.lock().ok().and_then(|mut r| {
+            let i = r.iter().position(|(x, _)| *x == id)?;
+            Some(r.remove(i).1)
+        });
+        let Some(text) = text else { return };
+        if self.waiting.get() != id || !unsafe { IsWindowVisible(self.hwnd.get()) }.as_bool() {
+            return;
+        }
+        let (footer, mut lines) = {
+            let c = self.content.borrow();
+            (c.footer.clone(), c.lines.clone())
+        };
+        for l in &mut lines {
+            if let Kind::Form { .. } = l.kind {
+                l.kind = Kind::Form { big: false };
+            }
+        }
+        lines.insert(
+            0,
+            Line {
+                label: "sentence".into(),
+                insert: text,
+                kind: Kind::Form { big: true },
+                replace: false,
+            },
+        );
+        let header = "Sentence translation (offline, may not be perfect)".to_string();
+        self.show(
+            header,
+            lines,
+            format!("Word by word: {footer}"),
+            self.anchor.get(),
+        );
+    }
+
     pub fn set_on_pick(&self, f: PickFn) {
         *self.on_pick.borrow_mut() = Some(f);
     }
@@ -250,6 +346,8 @@ impl Bubble {
         if hwnd.0.is_null() {
             return;
         }
+        self.anchor.set(anchor);
+        self.waiting.set(0);
         let s = self.scale();
         let px = |v: f32| (v * s).round() as i32;
         let fonts = Fonts::new(s);
@@ -717,6 +815,10 @@ unsafe extern "system" fn wnd_proc(
             bubble.tracking.set(false);
             bubble.hover.set(None);
             let _ = InvalidateRect(hwnd, None, false);
+            LRESULT(0)
+        }
+        WM_TRANSLATED => {
+            bubble.translation_arrived(wparam.0 as u64);
             LRESULT(0)
         }
         WM_LBUTTONDOWN => {

@@ -458,6 +458,8 @@ impl TextService {
             settings.background_fade,
         );
         bubble.show(header, lines, footer, rect);
+        // The tray app's offline translator adds the grammatical sentence when ready.
+        bubble.translate_sentence(sentence.to_string());
     }
 
     fn insert(&self, text: &str, replace: bool) {

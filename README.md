@@ -27,6 +27,7 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 
 - Themes: Night, Light, Sakura, Matcha and Ocean colours for the bubble, and your own background picture behind it (PNG, JPEG and other formats Windows can open) with an adjustable fade so the text stays readable. Choose them in the tray settings
 - Sentences: when you end a sentence with . ! or ?, the bubble shows the Japanese for each word of it, in order (a word-by-word learning aid, not a full grammatical translation). Click a line to add it after your sentence
+- Sentence translation: download the small offline translator (about 300 MB, once) from the tray settings, and the bubble also shows a grammatical Japanese translation of each finished sentence. It runs on your PC inside the tray app, so nothing you type is sent anywhere. It is good but not perfect
 
 Planned next: online refresh, and Linux (Zorin OS).
 
@@ -35,7 +36,8 @@ Planned next: online refresh, and Linux (Zorin OS).
 - `core/`: shared Rust library: word lookup, kana to romaji, finding the word before the cursor
 - `windows/`: the Windows input method, a Text Services Framework (TSF) text service
 - `settings/`: settings shared by the input method and the tray app (stored in `HKEY_CURRENT_USER\Software\Tipe`)
-- `tray/`: the tray icon and settings window
+- `tray/`: the tray icon and settings window; also serves sentence translations to the input method
+- `translate/`: the offline sentence translator (a Marian model run with candle)
 - `installer/`: install and uninstall scripts
 - `data/en-ja.tsv`: the bundled word list, built by `tools/build_dict.py` from JMdict
 - `data/en-freq.tsv`: English word frequencies for suggestions, built by `tools/build_freq.py` from wordfreq
@@ -60,3 +62,5 @@ Tipe's code is released under the [MIT License](LICENSE).
 The word list is derived from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), by the Electronic Dictionary Research and Development Group, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `data/en-ja.tsv` is shared under the same licence.
 
 The word frequencies in `data/en-freq.tsv` come from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and are shared under the same licence.
+
+The sentence translator downloads [FuguMT](https://huggingface.co/staka/fugumt-en-ja) by Satoshi Takahashi, used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It is not included in this repository.

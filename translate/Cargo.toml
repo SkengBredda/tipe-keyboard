@@ -1,0 +1,12 @@
+[package]
+name = "tipe-translate"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Offline English to Japanese sentence translation for Tipe (Marian model, FuguMT)"
+
+[dependencies]
+candle-core = "0.9"
+candle-nn = "0.9"
+candle-transformers = "0.9"
+serde_json = "1"

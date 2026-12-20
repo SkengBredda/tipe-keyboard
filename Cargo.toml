@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "settings", "windows", "tray"]
+members = ["core", "settings", "windows", "tray", "translate"]
 
 [workspace.package]
 version = "0.1.0"

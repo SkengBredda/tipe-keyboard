@@ -15,7 +15,11 @@ fn main() {
 }
 
 #[cfg(windows)]
+mod sentences;
+
+#[cfg(windows)]
 mod app {
+    use crate::sentences;
     use std::cell::RefCell;
 
     use tipe_settings::{FirstForm, Settings};
@@ -83,6 +87,8 @@ mod app {
     const ID_LEARN: i32 = 113;
     const ID_PAUSE: i32 = 114;
     const ID_SENTENCES: i32 = 115;
+    const ID_MODEL_STATUS: i32 = 140;
+    const ID_MODEL_GET: i32 = 141;
     const ID_COUNT: i32 = 120;
     const COUNT_TIMER: usize = 1;
     const ID_CLEAR: i32 = 121;
@@ -124,6 +130,7 @@ mod app {
                 }
                 return;
             }
+            sentences::start_server();
             let instance: HINSTANCE = GetModuleHandleW(None).unwrap_or_default().into();
             let class = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
@@ -620,6 +627,28 @@ mod app {
         unsafe {
             let _ = CheckDlgButton(hwnd, form_id, BST_CHECKED);
         }
+        // The offline sentence translator.
+        control(
+            hwnd,
+            static_class,
+            &sentences::status(),
+            WINDOW_STYLE(0),
+            ID_MODEL_STATUS,
+            (left, y + px(2.0), width, px(40.0)),
+        );
+        y += px(42.0);
+        let get = control(
+            hwnd,
+            button,
+            "Download sentence translator",
+            WINDOW_STYLE(BS_PUSHBUTTON as u32) | WS_TABSTOP | WS_GROUP,
+            ID_MODEL_GET,
+            (left, y, px(240.0), px(30.0)),
+        );
+        unsafe {
+            let _ = EnableWindow(get, !sentences::installed());
+        }
+        y += px(38.0);
         // Look: theme colours and a background picture.
         y += px(10.0);
         control(
@@ -897,9 +926,22 @@ mod app {
     }
 
     fn update_count(hwnd: HWND) {
-        let label = count_text();
+        set_label(hwnd, ID_COUNT, &count_text());
+        set_label(hwnd, ID_MODEL_STATUS, &sentences::status());
         unsafe {
-            if let Ok(count) = GetDlgItem(hwnd, ID_COUNT) {
+            if let Ok(get) = GetDlgItem(hwnd, ID_MODEL_GET) {
+                let _ = EnableWindow(
+                    get,
+                    !sentences::installed() && !sentences::status().starts_with("Downloading"),
+                );
+            }
+        }
+    }
+
+    fn set_label(hwnd: HWND, id: i32, label: &str) {
+        let label = label.to_string();
+        unsafe {
+            if let Ok(count) = GetDlgItem(hwnd, id) {
                 let mut buf = [0u16; 128];
                 let n = windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(count, &mut buf);
                 if String::from_utf16_lossy(&buf[..n.max(0) as usize]) != label {
@@ -926,6 +968,10 @@ mod app {
                         }
                     }
                     ID_PICK => choose_picture(hwnd),
+                    ID_MODEL_GET => {
+                        sentences::start_download();
+                        update_count(hwnd);
+                    }
                     ID_NO_PICTURE => remove_picture(hwnd),
                     ID_CLOSE => {
                         let _ = DestroyWindow(hwnd);
