@@ -108,7 +108,21 @@ impl Suggester {
             }
         }
         scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-        scored.into_iter().take(n).map(|(_, w)| w).collect()
+        // Leave out forms of a word already offered ("helped" after "help"), so
+        // different words get the room.
+        let mut out: Vec<String> = Vec::new();
+        for (_, w) in scored {
+            if out.len() == n {
+                break;
+            }
+            if !crate::dict::base_forms(&w)[1..]
+                .iter()
+                .any(|b| out.contains(b))
+            {
+                out.push(w);
+            }
+        }
+        out
     }
 
     /// Up to `n` words the user often types after `prev`, for when a word has just ended.
@@ -144,6 +158,9 @@ mod tests {
         let got = s.complete("din", "", 3, |_| true);
         assert_eq!(got[0], "dinner");
         assert!(s.complete("d", "", 3, |_| true).is_empty());
+        let hel = s.complete("hel", "", 4, |_| true);
+        assert!(hel.contains(&"hello".to_string()), "{hel:?}");
+        assert!(!hel.contains(&"helped".to_string()), "{hel:?}");
     }
 
     #[test]

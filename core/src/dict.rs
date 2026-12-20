@@ -94,7 +94,10 @@ impl Dictionary {
         let exact = self.map.get(w.as_str());
         // Plurals and short words ("yes", "bus") are usually in the list as they are;
         // verb forms ("running", "studied") read better as their base verb.
-        let verb_form = w.len() > 4 && (w.ends_with("ing") || w.ends_with("ed"));
+        // ...unless the word is its own adjective or noun ("dogged" is 頑強, not 犬).
+        let verb_form = w.len() > 4
+            && (w.ends_with("ing") || w.ends_with("ed"))
+            && !exact.is_some_and(|e| matches!(e.first().map(|e| e.role), Some(Role::Adjective)));
         let base = if exact.is_some() && !verb_form {
             None
         } else {
@@ -181,6 +184,14 @@ pub(crate) fn base_forms(w: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn words_that_look_inflected_keep_their_own_meaning() {
+        let d = Dictionary::bundled();
+        assert_eq!(d.lookup("dogged")[0].kanji, "頑強");
+        assert_eq!(d.lookup("banker")[0].kanji, "銀行家");
+        assert_eq!(d.lookup("running")[0].kanji, "走る");
+    }
 
     #[test]
     fn bundled_has_common_words() {

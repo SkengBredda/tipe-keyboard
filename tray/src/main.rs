@@ -45,14 +45,15 @@ mod app {
     use windows::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
         DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW,
-        IsWindow, LoadCursorW, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassExW,
-        RegisterWindowMessageW, SendMessageW, SetForegroundWindow, SetWindowTextW, ShowWindow,
-        TrackPopupMenu, TranslateMessage, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_PUSHBUTTON,
-        CW_USEDEFAULT, HICON, HMENU, ICONINFO, IDC_ARROW, IDYES, MB_ICONQUESTION, MB_YESNO,
-        MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOW, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON,
-        WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
-        WM_LBUTTONUP, WM_RBUTTONUP, WM_SETFONT, WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_GROUP,
-        WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
+        IsWindow, KillTimer, LoadCursorW, MessageBoxW, PostMessageW, PostQuitMessage,
+        RegisterClassExW, RegisterWindowMessageW, SendMessageW, SetForegroundWindow, SetTimer,
+        SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BS_AUTOCHECKBOX,
+        BS_AUTORADIOBUTTON, BS_PUSHBUTTON, CW_USEDEFAULT, HICON, HMENU, ICONINFO, IDC_ARROW, IDYES,
+        MB_ICONQUESTION, MB_YESNO, MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG, SW_RESTORE, SW_SHOW,
+        TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE,
+        WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WM_SETFONT, WM_TIMER,
+        WNDCLASSEXW, WS_CAPTION, WS_CHILD, WS_GROUP, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+        WS_TABSTOP, WS_VISIBLE,
     };
 
     const TRAY_CLASS: PCWSTR = w!("TipeTrayWindow");
@@ -74,6 +75,7 @@ mod app {
     const ID_LEARN: i32 = 113;
     const ID_PAUSE: i32 = 114;
     const ID_COUNT: i32 = 120;
+    const COUNT_TIMER: usize = 1;
     const ID_CLEAR: i32 = 121;
     const ID_CLOSE: i32 = 122;
 
@@ -251,7 +253,7 @@ mod app {
             };
             for y in 0..size {
                 for x in 0..size {
-                    pixels[(y * size + x) as usize] = if inside(x, y) { 0x00D9_7A2F } else { 0 };
+                    pixels[(y * size + x) as usize] = if inside(x, y) { 0x002F_7AD9 } else { 0 };
                 }
             }
             let old = SelectObject(dc, color);
@@ -423,7 +425,8 @@ mod app {
         let existing = with_app(|a| a.settings_window).unwrap_or_default();
         unsafe {
             if !existing.0.is_null() && IsWindow(existing).as_bool() {
-                let _ = ShowWindow(existing, SW_SHOW);
+                let _ = ShowWindow(existing, SW_RESTORE);
+                update_count(existing);
                 let _ = SetForegroundWindow(existing);
                 return;
             }
@@ -446,6 +449,8 @@ mod app {
             };
             with_app(|a| a.settings_window = hwnd);
             build_settings(hwnd);
+            // Keep the learned-words count current while the window is open.
+            let _ = SetTimer(hwnd, COUNT_TIMER, 2000, None);
             let _ = ShowWindow(hwnd, SW_SHOW);
             let _ = SetForegroundWindow(hwnd);
         }
@@ -704,10 +709,18 @@ mod app {
         let mut s = tipe_settings::load();
         s.history_version = s.history_version.wrapping_add(1);
         let _ = tipe_settings::save(&s);
-        let label = with_app(|_| ()).map(|_| count_text()).unwrap_or_default();
+        update_count(hwnd);
+    }
+
+    fn update_count(hwnd: HWND) {
+        let label = count_text();
         unsafe {
             if let Ok(count) = windows::Win32::UI::WindowsAndMessaging::GetDlgItem(hwnd, ID_COUNT) {
-                let _ = SetWindowTextW(count, &HSTRING::from(label));
+                let mut buf = [0u16; 128];
+                let n = windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(count, &mut buf);
+                if String::from_utf16_lossy(&buf[..n.max(0) as usize]) != label {
+                    let _ = SetWindowTextW(count, &HSTRING::from(label));
+                }
             }
         }
     }
@@ -736,7 +749,12 @@ mod app {
                 let _ = DestroyWindow(hwnd);
                 LRESULT(0)
             }
+            WM_TIMER if wparam.0 == COUNT_TIMER => {
+                update_count(hwnd);
+                LRESULT(0)
+            }
             WM_DESTROY => {
+                let _ = KillTimer(hwnd, COUNT_TIMER);
                 with_app(|a| a.settings_window = HWND::default());
                 LRESULT(0)
             }

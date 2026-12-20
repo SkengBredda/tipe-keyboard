@@ -365,7 +365,7 @@ impl TextService {
             let words = {
                 let l = learning(settings);
                 if found.typing && !found.phrase.contains(' ') {
-                    l.suggester.complete(&found.phrase, &prev, 3, known)
+                    l.suggester.complete(&found.phrase, &prev, 4, known)
                 } else if !found.typing {
                     let last = found.phrase.rsplit(' ').next().unwrap_or("");
                     l.suggester.next_words(last, 2, known)

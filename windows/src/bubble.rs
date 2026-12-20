@@ -13,9 +13,9 @@ use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreateSolidBrush,
     DeleteDC, DeleteObject, DrawTextW, EndPaint, FillRect, GetDC, GetMonitorInfoW,
     GetTextExtentPoint32W, InvalidateRect, MonitorFromPoint, ReleaseDC, SelectObject, SetBkMode,
-    SetTextColor, CLEARTYPE_QUALITY, DEFAULT_CHARSET, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX,
-    DT_SINGLELINE, DT_VCENTER, FW_NORMAL, FW_SEMIBOLD, HDC, HFONT, MONITORINFO,
-    MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
+    SetTextColor, CLEARTYPE_QUALITY, DEFAULT_CHARSET, DT_CALCRECT, DT_END_ELLIPSIS, DT_LEFT,
+    DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FW_NORMAL, FW_SEMIBOLD, HDC, HFONT,
+    MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -277,16 +277,34 @@ impl Bubble {
                 y += h;
             }
             if !c.footer.is_empty() {
+                // Long "Also" lines wrap onto more lines instead of being cut off.
                 let fs = measure(dc, fonts.label, &c.footer);
-                width = width.max(fs.cx.min(px(360.0)));
+                let fw = fs.cx.min(px(360.0));
+                width = width.max(fw);
+                let mut calc = RECT {
+                    left: 0,
+                    top: 0,
+                    right: fw,
+                    bottom: 0,
+                };
+                let old = SelectObject(dc, fonts.label);
+                let mut t = wide(&c.footer);
+                DrawTextW(
+                    dc,
+                    &mut t,
+                    &mut calc,
+                    DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT,
+                );
+                SelectObject(dc, old);
+                let fh = calc.bottom.max(fs.cy);
                 y += gap;
                 c.footer_rect = RECT {
                     left: pad,
                     top: y,
                     right: 0,
-                    bottom: y + fs.cy,
+                    bottom: y + fh,
                 };
-                y += fs.cy;
+                y += fh;
             }
             ReleaseDC(None, dc);
             c.width = (width + pad * 2).clamp(px(180.0), px(420.0));
@@ -430,7 +448,17 @@ impl Bubble {
                 );
             }
             if !c.footer.is_empty() {
-                draw(&c.footer, fonts.label, MUTED, c.footer_rect);
+                let old = SelectObject(mem, fonts.label);
+                SetTextColor(mem, MUTED);
+                let mut t = wide(&c.footer);
+                let mut rect = c.footer_rect;
+                DrawTextW(
+                    mem,
+                    &mut t,
+                    &mut rect,
+                    DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS,
+                );
+                SelectObject(mem, old);
             }
             let _ = BitBlt(dc, 0, 0, c.width, c.height, mem, 0, 0, SRCCOPY);
             SelectObject(mem, old_bmp);
