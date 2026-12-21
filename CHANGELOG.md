@@ -8,7 +8,7 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 - Tipe for Linux, as an IBus input method (tested on Zorin OS with GNOME). It shows the same Japanese, suggestions and sentences as on Windows, in a list near the cursor. Click a line to put it in.
 - Tipe's options are in the keyboard menu in the top bar: pause, which form shows first, all forms, context, suggestions, learning, whole sentences, the sentence translator download and forget learned words.
 - The offline sentence translator works on Linux too, inside Tipe itself. Nothing you type leaves the laptop.
-- `Tipe-linux.tar.gz` in every release, with `install.sh` and `uninstall.sh`.
+- `Tipe-linux.tar.gz` in every release, with `install.sh` and `uninstall.sh`. (93f2a6e)
 
 ## Step 7: Cleaner, themed settings (2026-12-20)
 
