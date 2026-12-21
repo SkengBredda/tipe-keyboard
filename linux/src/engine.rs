@@ -378,6 +378,12 @@ impl Engine {
             return;
         };
         let settings = self.shared.settings();
+        if cursor_pos != anchor_pos {
+            log(&format!(
+                "selection: cursor {cursor_pos}, anchor {anchor_pos}, text {} chars",
+                t.chars().count()
+            ));
+        }
         // Some(None): hide the popup; Some(Some(c)): show c; None: leave it as it is.
         let change: Option<Option<Content>> = {
             let Ok(mut st) = self.shared.state.lock() else {
