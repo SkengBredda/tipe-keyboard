@@ -8,12 +8,12 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 - Tipe for Linux, as an IBus input method (tested on Zorin OS with GNOME). It shows the same Japanese, suggestions and sentences as on Windows, in a list near the cursor. Click a line to put it in.
 - Tipe's options are in the keyboard menu in the top bar: pause, which form shows first, all forms, context, suggestions, learning, whole sentences, the sentence translator download and forget learned words.
 - The offline sentence translator works on Linux too, inside Tipe itself. Nothing you type leaves the laptop.
-- Select English text in an app and Tipe translates it straight away: word by word at once, and as a proper sentence when the translator is installed. Click a line to put the Japanese in place of the selection. On Windows and Linux.
-- `ibus-engine-tipe --help` explains what the program is for.
+- Select English text in an app and Tipe translates it straight away: word by word at once, and as a proper sentence when the translator is installed. Click a line to put the Japanese in place of the selection. On Windows and Linux. (33b3fd7)
+- `ibus-engine-tipe --help` explains what the program is for. (33b3fd7)
 - `Tipe-linux.tar.gz` in every release, with `install.sh` and `uninstall.sh`. (93f2a6e)
 
 ### Changed
-- Clicking a sentence line or its translation now replaces the English sentence you typed, so you don't have to delete it by hand. Before, the Japanese was added after it. On Windows and Linux.
+- Clicking a sentence line or its translation now replaces the English sentence you typed, so you don't have to delete it by hand. Before, the Japanese was added after it. On Windows and Linux. (33b3fd7)
 
 ## Step 7: Cleaner, themed settings (2026-12-20)
 
