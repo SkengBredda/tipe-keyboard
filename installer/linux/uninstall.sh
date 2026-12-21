@@ -8,8 +8,8 @@ if command -v gsettings >/dev/null 2>&1 && gsettings list-keys org.gnome.desktop
     [ "$cleaned" = "$sources" ] || gsettings set org.gnome.desktop.input-sources sources "$cleaned"
 fi
 echo "Removing Tipe (your password is needed)..."
-sudo rm -f /usr/share/ibus/component/tipe.xml
-sudo rm -rf /usr/lib/tipe
+if [ -t 0 ]; then as_root=sudo; else as_root=pkexec; fi
+$as_root sh -c 'rm -f /usr/share/ibus/component/tipe.xml; rm -rf /usr/lib/tipe'
 ibus write-cache >/dev/null 2>&1 || true
 ibus restart >/dev/null 2>&1 || true
 echo "Tipe is removed."

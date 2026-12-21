@@ -15,13 +15,24 @@ if ! command -v ibus >/dev/null 2>&1; then
     exit 1
 fi
 
+# The part that needs the password: copying Tipe into the system folders.
+if [ "${1:-}" = "--system" ]; then
+    install -d "$lib"
+    install -m 755 "$here/ibus-engine-tipe" "$lib/ibus-engine-tipe"
+    install -m 755 "$here/uninstall.sh" "$lib/uninstall.sh"
+    install -m 644 "$here/LICENSE" "$here/THIRD-PARTY-NOTICES.md" "$here/CHANGELOG.md" "$lib/"
+    sed "s|@EXEC@|$lib/ibus-engine-tipe --ibus|" "$here/tipe.xml" > "$component"
+    chmod 644 "$component"
+    exit 0
+fi
+
 echo "Installing Tipe (your password is needed to copy it into $lib)..."
-sudo install -d "$lib"
-sudo install -m 755 "$here/ibus-engine-tipe" "$lib/ibus-engine-tipe"
-sudo install -m 755 "$here/uninstall.sh" "$lib/uninstall.sh"
-sudo install -m 644 "$here/LICENSE" "$here/THIRD-PARTY-NOTICES.md" "$here/CHANGELOG.md" "$lib/"
-sed "s|@EXEC@|$lib/ibus-engine-tipe --ibus|" "$here/tipe.xml" | sudo tee "$component" >/dev/null
-sudo chmod 644 "$component"
+# In a terminal, sudo asks for the password; otherwise a password window opens.
+if [ -t 0 ]; then
+    sudo sh "$here/install.sh" --system
+else
+    pkexec sh "$here/install.sh" --system
+fi
 echo "Copied Tipe to $lib"
 
 # IBus reads its list of engines when it starts.
