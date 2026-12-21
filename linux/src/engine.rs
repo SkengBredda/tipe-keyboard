@@ -106,8 +106,10 @@ impl Shared {
             })
             .unwrap_or_default();
         let visible = !lines.is_empty();
+        // A selection waiting for its translation shows just its heading.
+        let aux_visible = visible || content.is_some_and(|c| c.sentence.is_some());
         let aux = content
-            .filter(|_| visible)
+            .filter(|_| aux_visible)
             .map(|c| {
                 if c.footer.is_empty() {
                     c.header.clone()
@@ -117,7 +119,7 @@ impl Shared {
             })
             .unwrap_or_default();
         let _ = self
-            .emit("UpdateAuxiliaryText", &(ibus::text(&aux), visible))
+            .emit("UpdateAuxiliaryText", &(ibus::text(&aux), aux_visible))
             .await;
         let _ = self
             .emit("UpdateLookupTable", &(ibus::lookup_table(&lines), visible))
@@ -378,12 +380,6 @@ impl Engine {
             return;
         };
         let settings = self.shared.settings();
-        if cursor_pos != anchor_pos {
-            log(&format!(
-                "selection: cursor {cursor_pos}, anchor {anchor_pos}, text {} chars",
-                t.chars().count()
-            ));
-        }
         // Some(None): hide the popup; Some(Some(c)): show c; None: leave it as it is.
         let change: Option<Option<Content>> = {
             let Ok(mut st) = self.shared.state.lock() else {
@@ -407,7 +403,7 @@ impl Engine {
                 {
                     None
                 } else {
-                    let c = content::for_selection(&selected, &settings);
+                    let c = content::for_selection(&selected, &settings, translator::installed());
                     st.selection = Some(selected);
                     st.waiting = 0;
                     if let Some(sentence) = c.as_ref().and_then(|c| c.sentence.clone()) {

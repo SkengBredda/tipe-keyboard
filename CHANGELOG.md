@@ -16,6 +16,9 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 - The あ menu in the top bar has just **Settings...**, **Pause Tipe** and **Quit Tipe**, as on Windows. Quit Tipe turns Tipe off until you next sign in. (59e1490)
 - Clicking a sentence line or its translation now replaces the English sentence you typed, so you don't have to delete it by hand. Before, the Japanese was added after it. On Windows and Linux. (33b3fd7)
 
+### Fixed
+- Selecting text made of small words only (such as "Is that so.") showed nothing, because none of its words has a word-by-word entry. Tipe now shows "Translating the selected text..." and then the translation. On Windows and Linux.
+
 ## Step 7: Cleaner, themed settings (2026-12-20)
 
 ### Added

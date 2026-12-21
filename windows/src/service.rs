@@ -456,7 +456,28 @@ impl TextService {
     ) {
         let pieces = sentence::gloss(dictionary(), sentence, settings.context);
         if pieces.is_empty() {
-            self.hide();
+            // Only small words ("Is that so?"): selected text still gets a translation.
+            let translator = tipe_settings::model::model_dir()
+                .is_some_and(|d| tipe_settings::model::is_installed(&d));
+            let bubble = self.state.borrow().bubble.clone();
+            match bubble {
+                Some(b) if replace == Replace::Selection && translator => {
+                    let rect = rect.or_else(|| caret_rect_fallback(ctx));
+                    b.set_style(
+                        *settings.palette(),
+                        settings.background.then_some(settings.background_version),
+                        settings.background_fade,
+                    );
+                    b.show(
+                        "Translating the selected text...".into(),
+                        Vec::new(),
+                        String::new(),
+                        rect,
+                    );
+                    b.translate_sentence(sentence.to_string(), replace);
+                }
+                _ => self.hide(),
+            }
             return;
         }
         let forms = forms_in_order(settings);

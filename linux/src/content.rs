@@ -236,13 +236,21 @@ pub fn for_sentence(text: &str, settings: &Settings) -> Option<Content> {
     glossed(&sentence, settings, "Sentence, word by word", replace)
 }
 
-/// Word-by-word Japanese for selected text, before its translation arrives.
-pub fn for_selection(text: &str, settings: &Settings) -> Option<Content> {
+/// Word-by-word Japanese for selected text, before its translation arrives. When no
+/// word has its own entry ("Is that so?"), the popup says it is translating, if the
+/// translator is installed.
+pub fn for_selection(text: &str, settings: &Settings, translator: bool) -> Option<Content> {
     let text = text.trim();
     if text.chars().count() > 300 || !text.chars().any(|c| c.is_ascii_alphabetic()) {
         return None;
     }
-    glossed(text, settings, "Selected text, word by word", 0)
+    glossed(text, settings, "Selected text, word by word", 0).or_else(|| {
+        translator.then(|| Content {
+            header: "Translating the selected text...".into(),
+            sentence: Some(text.to_string()),
+            ..Default::default()
+        })
+    })
 }
 
 fn glossed(sentence: &str, settings: &Settings, header: &str, replace: usize) -> Option<Content> {
@@ -391,10 +399,15 @@ mod tests {
 
     #[test]
     fn selected_text_is_glossed_for_translation() {
-        let c = for_selection(" I like cats ", &quiet()).unwrap();
+        let c = for_selection(" I like cats ", &quiet(), false).unwrap();
         assert_eq!(c.sentence.as_deref(), Some("I like cats"));
         assert_eq!(c.lines[0].replace, 0);
-        assert!(for_selection("ねこ", &quiet()).is_none());
+        assert!(for_selection("ねこ", &quiet(), true).is_none());
+        // Only small words: nothing word by word, so it waits for the translator.
+        assert!(for_selection("Is that so.", &quiet(), false).is_none());
+        let c = for_selection("Is that so.", &quiet(), true).unwrap();
+        assert!(c.lines.is_empty());
+        assert_eq!(c.sentence.as_deref(), Some("Is that so."));
     }
 
     #[test]
