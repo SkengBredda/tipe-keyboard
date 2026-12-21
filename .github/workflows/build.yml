@@ -24,14 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install IBus (for the smoke test)
-        run: sudo apt-get update -q && sudo apt-get install -y -q ibus gir1.2-ibus-1.0 python3-gi dbus
+      - name: Install IBus (for the smoke test) and GTK 4 (for the settings window)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ibus gir1.2-ibus-1.0 python3-gi dbus libgtk-4-dev
 
       - name: Test
         run: cargo test -p tipe-core -p tipe-settings -p tipe-ibus
 
       - name: Build the IBus engine
-        run: cargo build --release -p tipe-ibus
+        run: cargo build --release -p tipe-ibus -p tipe-linux-settings
 
       - name: IBus smoke test
         run: PYTHON=/usr/bin/python3 linux/tests/run_smoke.sh target/release/ibus-engine-tipe
@@ -40,8 +40,8 @@ jobs:
         run: |
           out=dist/Tipe-linux
           mkdir -p $out
-          cp target/release/ibus-engine-tipe installer/linux/* LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md $out/
-          chmod +x $out/*.sh $out/ibus-engine-tipe
+          cp target/release/ibus-engine-tipe target/release/tipe-settings installer/linux/* LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md $out/
+          chmod +x $out/*.sh $out/ibus-engine-tipe $out/tipe-settings
           tar -C dist -czf dist/Tipe-linux.tar.gz Tipe-linux
 
       - uses: actions/upload-artifact@v4

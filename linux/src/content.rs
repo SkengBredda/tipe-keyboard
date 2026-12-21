@@ -68,11 +68,6 @@ fn load_history(s: &mut Suggester) {
     }
 }
 
-/// How many words Tipe has learned from your typing.
-pub fn learned_words(settings: &Settings) -> usize {
-    learning(settings).suggester.learned_words()
-}
-
 pub fn learn(settings: &Settings, prev: &str, word: &str) {
     if !settings.learn {
         return;

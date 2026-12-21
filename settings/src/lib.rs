@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+pub mod model;
 mod theme;
 pub use theme::{Palette, THEMES};
 
@@ -309,6 +310,28 @@ mod file {
 
 #[cfg(not(windows))]
 pub use file::{load, save};
+
+/// Linux: true when Tipe was paused by "Quit Tipe", so the next sign-in (when IBus
+/// starts Tipe again) turns it back on.
+#[cfg(not(windows))]
+pub fn paused_by_quit() -> bool {
+    settings_path().is_some_and(|p| p.with_file_name("paused-by-quit").exists())
+}
+
+#[cfg(not(windows))]
+pub fn set_paused_by_quit(on: bool) {
+    let Some(marker) = settings_path().map(|p| p.with_file_name("paused-by-quit")) else {
+        return;
+    };
+    if on {
+        if let Some(dir) = marker.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(marker, "");
+    } else {
+        let _ = std::fs::remove_file(marker);
+    }
+}
 
 /// Linux: settings read at most once a second, for code that asks on every key press.
 #[cfg(not(windows))]

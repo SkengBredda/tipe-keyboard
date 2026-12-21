@@ -5,14 +5,15 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 ## Step 8: Linux (2026-12-21)
 
 ### Added
+- A **Tipe settings** window on Linux, like the Windows one: **Pause Tipe** at the top, then the Bubble, Typing, Look and Downloads tabs, in your Tipe theme. Downloads shows the sentence translator's progress, and has **Check for updates** and **Install update**. Open it from **Settings...** in the あ menu in the top bar, or as "Tipe settings" in your apps.
 - Tipe for Linux, as an IBus input method (tested on Zorin OS with GNOME). It shows the same Japanese, suggestions and sentences as on Windows, in a list near the cursor. Click a line to put it in.
-- Tipe's options are in the keyboard menu in the top bar: pause, which form shows first, all forms, context, suggestions, learning, whole sentences, the sentence translator download and forget learned words.
 - The offline sentence translator works on Linux too, inside Tipe itself. Nothing you type leaves the laptop.
 - Select English text in an app and Tipe translates it straight away: word by word at once, and as a proper sentence when the translator is installed. Click a line to put the Japanese in place of the selection. On Windows and Linux. (33b3fd7)
 - `ibus-engine-tipe --help` explains what the program is for. (33b3fd7)
 - `Tipe-linux.tar.gz` in every release, with `install.sh` and `uninstall.sh`. (93f2a6e)
 
 ### Changed
+- The あ menu in the top bar has just **Settings...**, **Pause Tipe** and **Quit Tipe**, as on Windows. Quit Tipe turns Tipe off until you next sign in.
 - Clicking a sentence line or its translation now replaces the English sentence you typed, so you don't have to delete it by hand. Before, the Japanese was added after it. On Windows and Linux. (33b3fd7)
 
 ## Step 7: Cleaner, themed settings (2026-12-20)

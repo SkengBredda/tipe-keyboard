@@ -87,6 +87,14 @@ fn main() {
             std::process::exit(1);
         }
     };
+    // "Quit Tipe" paused it until IBus started it again: turn it back on.
+    if tipe_settings::paused_by_quit() {
+        let mut s = tipe_settings::load();
+        s.paused = false;
+        let _ = tipe_settings::save(&s);
+        tipe_settings::set_paused_by_quit(false);
+        log("turned back on after Quit Tipe");
+    }
     // Load the dictionary now, so the first key press is quick.
     let _ = content::dictionary();
     log("ready");

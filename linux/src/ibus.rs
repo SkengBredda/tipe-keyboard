@@ -39,8 +39,7 @@ pub fn lookup_table(lines: &[(String, String)]) -> Value<'static> {
 
 pub const PROP_NORMAL: u32 = 0;
 pub const PROP_TOGGLE: u32 = 1;
-pub const PROP_RADIO: u32 = 2;
-pub const PROP_MENU: u32 = 3;
+pub const PROP_SEPARATOR: u32 = 4;
 
 pub struct Prop {
     pub key: &'static str,

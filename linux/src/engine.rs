@@ -141,10 +141,6 @@ impl Shared {
         self.show(None).await;
     }
 
-    pub async fn refresh_menu(&self) {
-        self.register_properties().await;
-    }
-
     async fn register_properties(&self) {
         let props = properties(&self.settings());
         let _ = self
@@ -185,50 +181,32 @@ fn shorten(s: &str, max: usize) -> String {
     }
 }
 
-/// The Tipe menu in the top bar's keyboard menu.
+/// The Tipe menu in the top bar's keyboard menu: the same three items as the Windows
+/// tray menu. Everything else is in the settings window.
 fn properties(s: &tipe_settings::Settings) -> Vec<Prop> {
-    use tipe_settings::FirstForm;
-    let radio = |key, label, on| Prop {
-        checked: on,
-        ..Prop::new(key, ibus::PROP_RADIO, label)
-    };
-    let mut form = Prop::new("form", ibus::PROP_MENU, "Show first");
-    form.sub = vec![
-        radio("form-kana", "Kana (かな)", s.first_form == FirstForm::Kana),
-        radio(
-            "form-kanji",
-            "Kanji (漢字)",
-            s.first_form == FirstForm::Kanji,
-        ),
-        radio("form-romaji", "Romaji", s.first_form == FirstForm::Romaji),
-    ];
-    let translator = if translator::installed() || translator::downloading() {
-        let mut p = Prop::new("translator", ibus::PROP_NORMAL, translator::status());
-        p.sensitive = false;
-        p
-    } else {
-        Prop::new(
-            "translator",
-            ibus::PROP_NORMAL,
-            "Download sentence translator (about 125 MB)",
-        )
-    };
-    let learned = content::learned_words(s);
     vec![
+        Prop::new("settings", ibus::PROP_NORMAL, "Settings..."),
         Prop::toggle("pause", "Pause Tipe", s.paused),
-        form,
-        Prop::toggle("all-forms", "Show kana, kanji and romaji", s.all_forms),
-        Prop::toggle("context", "Use earlier words for the meaning", s.context),
-        Prop::toggle("suggestions", "Suggest words", s.suggestions),
-        Prop::toggle("learn", "Learn from my typing", s.learn),
-        Prop::toggle("sentences", "Show whole sentences", s.sentences),
-        translator,
-        Prop::new(
-            "forget",
-            ibus::PROP_NORMAL,
-            format!("Forget learned words ({learned})"),
-        ),
+        Prop::new("separator", ibus::PROP_SEPARATOR, ""),
+        Prop::new("quit", ibus::PROP_NORMAL, "Quit Tipe"),
     ]
+}
+
+/// Opens the settings window (tipe-settings, next to this program).
+fn open_settings() {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("tipe-settings")))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| "tipe-settings".into());
+    if let Err(e) = std::process::Command::new(&exe)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
+        log(&format!("couldn't open settings ({}): {e}", exe.display()));
+    }
 }
 
 impl Engine {
@@ -358,25 +336,22 @@ impl Engine {
 
     async fn property_activate(&self, name: String, state: u32) {
         let mut s = tipe_settings::load();
-        let on = state == 1;
         match name.as_str() {
-            "pause" => s.paused = on,
-            "all-forms" => s.all_forms = on,
-            "context" => s.context = on,
-            "suggestions" => s.suggestions = on,
-            "learn" => s.learn = on,
-            "sentences" => s.sentences = on,
-            "form-kana" if on => s.first_form = tipe_settings::FirstForm::Kana,
-            "form-kanji" if on => s.first_form = tipe_settings::FirstForm::Kanji,
-            "form-romaji" if on => s.first_form = tipe_settings::FirstForm::Romaji,
-            "translator" => {
-                translator::start_download(self.shared.clone());
+            "settings" => {
+                open_settings();
+                return;
             }
-            "forget" => {
-                if let Some(p) = tipe_settings::history_path() {
-                    let _ = std::fs::write(p, "");
+            "pause" => {
+                s.paused = state == 1;
+                tipe_settings::set_paused_by_quit(false);
+            }
+            // Linux keeps input methods running, so quitting pauses Tipe until the next
+            // sign-in, when IBus starts it again.
+            "quit" => {
+                if !s.paused {
+                    s.paused = true;
+                    tipe_settings::set_paused_by_quit(true);
                 }
-                s.history_version = s.history_version.wrapping_add(1);
             }
             _ => return,
         }

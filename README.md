@@ -21,7 +21,7 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 2. Run `Tipe-linux/install.sh` in a terminal. It asks for your password once, to copy Tipe into `/usr/lib/tipe` and tell IBus about it, and adds Tipe to your input sources.
 3. Switch to Tipe with **Super + Space** (the top bar shows あ) and type English. The Japanese appears in a small list near the cursor; click a line to put it in.
 
-Tipe's options (pause, which form shows first, suggestions, the sentence translator) are in the keyboard menu in the top bar. To remove Tipe, run `/usr/lib/tipe/uninstall.sh`.
+Click **Settings...** in the あ menu in the top bar (or open "Tipe settings" from your apps) for the same settings window as on Windows, with the sentence translator download and updates. To remove Tipe, run `/usr/lib/tipe/uninstall.sh`.
 
 On Linux the list uses your desktop's own colours, so Tipe's themes and pictures are Windows only for now.
 
@@ -47,6 +47,7 @@ On Linux the list uses your desktop's own colours, so Tipe's themes and pictures
 - `core/`: shared Rust library: word lookup, kana to romaji, finding the word before the cursor
 - `windows/`: the Windows input method, a Text Services Framework (TSF) text service
 - `linux/`: the Linux input method, an IBus engine (`ibus-engine-tipe`); settings in `~/.config/tipe/settings.conf`
+- `linux-settings/`: the Linux settings window (`tipe-settings`, GTK 4)
 - `settings/`: settings shared by the input method and the tray app (stored in `HKEY_CURRENT_USER\Software\Tipe`)
 - `tray/`: the tray icon and settings window; also serves sentence translations to the input method
 - `translate/`: the offline sentence translator (a Marian model run with candle)

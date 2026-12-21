@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 lib=/usr/lib/tipe
 component=/usr/share/ibus/component/tipe.xml
 
-if [ ! -x "$here/ibus-engine-tipe" ]; then
+if [ ! -x "$here/ibus-engine-tipe" ] || [ ! -x "$here/tipe-settings" ]; then
     echo "ibus-engine-tipe is missing next to install.sh. Unpack the whole download first." >&2
     exit 1
 fi
@@ -19,6 +19,9 @@ fi
 if [ "${1:-}" = "--system" ]; then
     install -d "$lib"
     install -m 755 "$here/ibus-engine-tipe" "$lib/ibus-engine-tipe"
+    install -m 755 "$here/tipe-settings" "$lib/tipe-settings"
+    install -d /usr/share/applications
+    install -m 644 "$here/tipe-settings.desktop" /usr/share/applications/tipe-settings.desktop
     install -m 755 "$here/uninstall.sh" "$lib/uninstall.sh"
     install -m 644 "$here/LICENSE" "$here/THIRD-PARTY-NOTICES.md" "$here/CHANGELOG.md" "$lib/"
     sed "s|@EXEC@|$lib/ibus-engine-tipe --ibus|" "$here/tipe.xml" > "$component"
@@ -55,5 +58,5 @@ echo
 echo "Tipe is installed."
 echo "Switch to it with Super + Space, or from the keyboard menu in the top bar (it shows あ)."
 echo "Then type English: Japanese appears in a small list near the cursor. Click a line to put it in."
-echo "Tipe's options are in that same top-bar menu."
+echo "Tipe's settings: Settings... in that same top-bar menu, or \"Tipe settings\" in your apps."
 echo "Apps that were already open may need closing and reopening first."

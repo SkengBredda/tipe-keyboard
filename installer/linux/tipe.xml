@@ -19,6 +19,7 @@
       <description>Shows Japanese for the English you type</description>
       <rank>0</rank>
       <symbol>あ</symbol>
+      <setup>/usr/lib/tipe/tipe-settings</setup>
     </engine>
   </engines>
 </component>

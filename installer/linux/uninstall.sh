@@ -9,7 +9,7 @@ if command -v gsettings >/dev/null 2>&1 && gsettings list-keys org.gnome.desktop
 fi
 echo "Removing Tipe (your password is needed)..."
 if [ -t 0 ]; then as_root=sudo; else as_root=pkexec; fi
-$as_root sh -c 'rm -f /usr/share/ibus/component/tipe.xml; rm -rf /usr/lib/tipe'
+$as_root sh -c 'rm -f /usr/share/ibus/component/tipe.xml /usr/share/applications/tipe-settings.desktop; rm -rf /usr/lib/tipe'
 ibus write-cache >/dev/null 2>&1 || true
 ibus restart >/dev/null 2>&1 || true
 echo "Tipe is removed."

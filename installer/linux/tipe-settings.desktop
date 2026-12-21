@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tipe settings
+Comment=Settings for Tipe, the keyboard that shows Japanese as you type
+Exec=/usr/lib/tipe/tipe-settings
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;Utility;
+Keywords=Japanese;keyboard;input;IBus;
+StartupNotify=true
