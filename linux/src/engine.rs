@@ -45,6 +45,8 @@ pub struct State {
     waiting: u64,
     /// The selected text the popup shows, if it shows one.
     selection: Option<String>,
+    /// When the app last took focus away, while it hasn't come back.
+    focus_out_at: Option<std::time::Instant>,
 }
 
 pub struct Shared {
@@ -424,7 +426,21 @@ impl Engine {
     }
 
     async fn focus_in(&self) {
-        self.reset().await;
+        // After a mouse selection some apps drop focus and take it straight back: keep
+        // showing the selection's translation through that.
+        let keep = self.shared.state.lock().ok().and_then(|mut st| {
+            let quick = st
+                .focus_out_at
+                .take()
+                .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400));
+            (quick && st.selection.is_some())
+                .then(|| st.content.clone())
+                .flatten()
+        });
+        match keep {
+            Some(c) => self.shared.show(Some(&c)).await,
+            None => self.reset().await,
+        }
         self.shared.register_properties().await;
         let _ = self.shared.emit("RequireSurroundingText", &()).await;
     }
@@ -434,16 +450,60 @@ impl Engine {
     }
 
     async fn focus_out(&self) {
-        self.reset().await;
+        let selecting = self
+            .shared
+            .state
+            .lock()
+            .map(|mut st| {
+                st.focus_out_at = Some(std::time::Instant::now());
+                st.selection.is_some()
+            })
+            .unwrap_or(false);
+        if !selecting {
+            self.reset().await;
+            return;
+        }
+        // Hide only if focus doesn't come straight back.
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            let gone = shared
+                .state
+                .lock()
+                .map(|st| st.focus_out_at.is_some())
+                .unwrap_or(false);
+            if gone {
+                if let Ok(mut st) = shared.state.lock() {
+                    st.selection = None;
+                    st.text.clear();
+                    st.surrounding = None;
+                }
+                zbus::block_on(shared.hide());
+            }
+        });
     }
 
     async fn focus_out_id(&self, _object_path: String) {
-        self.reset().await;
+        self.focus_out().await;
     }
 
     #[zbus(name = "Reset")]
     async fn reset_method(&self) {
-        self.reset().await;
+        // Apps reset the input method when you let go of the mouse after selecting: keep
+        // the selection's translation showing. IBus won't send the same selection twice.
+        let selecting = self
+            .shared
+            .state
+            .lock()
+            .map(|mut st| {
+                st.text.clear();
+                st.pending = None;
+                st.selection.is_some()
+            })
+            .unwrap_or(false);
+        if !selecting {
+            self.reset().await;
+        }
     }
 
     async fn enable(&self) {

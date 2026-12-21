@@ -87,6 +87,15 @@ ctx.set_surrounding_text(IBus.Text.new_from_string("hello I like cats today"), 1
 pump(0.5)
 t = last_table()
 assert t and t[1] and "ねこ" in t[2][0], (t, events)
+# Letting go of the mouse resets the input method and drops focus for a moment:
+# the list comes back.
+events.clear()
+ctx.reset()
+ctx.focus_out()
+ctx.focus_in()
+pump(0.6)
+t = last_table()
+assert t and t[1], f"selection list gone after reset and focus out/in: {events}"
 events.clear()
 engine("CandidateClicked", "(uuu)", (0, 1, 0))
 pump(0.5)

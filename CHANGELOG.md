@@ -18,6 +18,7 @@ All notable changes to Tipe, newest first. Each step lists what changed for you 
 
 ### Fixed
 - Selecting text made of small words only (such as "Is that so.") showed nothing, because none of its words has a word-by-word entry. Tipe now shows "Translating the selected text..." and then the translation. On Windows and Linux. (5d71b8d)
+- On Linux, selecting text with the mouse showed the translation only for a moment, because the app resets the input method when you let go of the mouse. The list now stays.
 
 ## Step 7: Cleaner, themed settings (2026-12-20)
 
