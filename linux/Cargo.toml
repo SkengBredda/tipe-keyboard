@@ -1,0 +1,19 @@
+[package]
+name = "tipe-ibus"
+description = "Tipe for Linux: an IBus engine that shows Japanese for the English you type"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ibus-engine-tipe"
+path = "src/main.rs"
+
+[dependencies]
+tipe-core = { path = "../core" }
+tipe-settings = { path = "../settings" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tipe-translate = { path = "../translate" }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+serde = "1"

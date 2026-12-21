@@ -66,10 +66,32 @@ impl Default for Settings {
     }
 }
 
-/// Tipe's folder for per-user files: `%APPDATA%\Tipe`.
+/// Tipe's folder for per-user files: `%APPDATA%\Tipe` on Windows,
+/// `~/.local/share/tipe` on Linux.
+#[cfg(windows)]
 pub fn data_dir() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA")?;
     Some(PathBuf::from(base).join("Tipe"))
+}
+
+#[cfg(not(windows))]
+pub fn data_dir() -> Option<PathBuf> {
+    xdg("XDG_DATA_HOME", ".local/share").map(|d| d.join("tipe"))
+}
+
+/// An XDG base folder: the variable if set, else the usual folder in the home directory.
+#[cfg(not(windows))]
+fn xdg(var: &str, fallback: &str) -> Option<PathBuf> {
+    match std::env::var_os(var) {
+        Some(v) if !v.is_empty() => Some(PathBuf::from(v)),
+        _ => Some(PathBuf::from(std::env::var_os("HOME")?).join(fallback)),
+    }
+}
+
+/// Where the settings file is on Linux: `~/.config/tipe/settings.conf`.
+#[cfg(not(windows))]
+pub fn settings_path() -> Option<PathBuf> {
+    xdg("XDG_CONFIG_HOME", ".config").map(|d| d.join("tipe").join("settings.conf"))
 }
 
 /// Where learned words are kept: `%APPDATA%\Tipe\history.txt`. Never leaves the PC.
@@ -85,7 +107,7 @@ pub fn background_path() -> Option<PathBuf> {
 
 #[cfg(windows)]
 mod registry {
-    use super::{FirstForm, Settings};
+    use super::Settings;
     use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::Foundation::ERROR_SUCCESS;
     use windows::Win32::System::Registry::{
@@ -113,26 +135,7 @@ mod registry {
     }
 
     pub fn load() -> Settings {
-        let d = Settings::default();
-        let flag = |name: &str, default: bool| get(name).map(|v| v != 0).unwrap_or(default);
-        Settings {
-            first_form: match get("FirstForm") {
-                Some(1) => FirstForm::Kanji,
-                Some(2) => FirstForm::Romaji,
-                _ => FirstForm::Kana,
-            },
-            all_forms: flag("AllForms", d.all_forms),
-            context: flag("Context", d.context),
-            suggestions: flag("Suggestions", d.suggestions),
-            learn: flag("Learn", d.learn),
-            sentences: flag("Sentences", d.sentences),
-            paused: flag("Paused", d.paused),
-            history_version: get("HistoryVersion").unwrap_or(0),
-            theme: get("Theme").unwrap_or(d.theme),
-            background: flag("Background", d.background),
-            background_version: get("BackgroundVersion").unwrap_or(0),
-            background_fade: get("BackgroundFade").unwrap_or(d.background_fade).min(90),
-        }
+        Settings::from_values(get)
     }
 
     pub fn save(s: &Settings) -> windows::core::Result<()> {
@@ -153,20 +156,7 @@ mod registry {
         if r != ERROR_SUCCESS {
             return Err(r.to_hresult().into());
         }
-        let values = [
-            ("FirstForm", s.first_form as u32),
-            ("AllForms", s.all_forms as u32),
-            ("Context", s.context as u32),
-            ("Suggestions", s.suggestions as u32),
-            ("Learn", s.learn as u32),
-            ("Sentences", s.sentences as u32),
-            ("Paused", s.paused as u32),
-            ("HistoryVersion", s.history_version),
-            ("Theme", s.theme),
-            ("Background", s.background as u32),
-            ("BackgroundVersion", s.background_version),
-            ("BackgroundFade", s.background_fade),
-        ];
+        let values = s.to_values();
         let mut result = Ok(());
         for (name, v) in values {
             let bytes = v.to_le_bytes();
@@ -213,6 +203,146 @@ mod registry {
 
 #[cfg(windows)]
 pub use registry::{load, paused_by_quit, save, set_paused_by_quit};
+
+impl Settings {
+    /// The settings as (name, value) pairs, the same names on every platform.
+    pub fn to_values(&self) -> [(&'static str, u32); 12] {
+        [
+            ("FirstForm", self.first_form as u32),
+            ("AllForms", self.all_forms as u32),
+            ("Context", self.context as u32),
+            ("Suggestions", self.suggestions as u32),
+            ("Learn", self.learn as u32),
+            ("Sentences", self.sentences as u32),
+            ("Paused", self.paused as u32),
+            ("HistoryVersion", self.history_version),
+            ("Theme", self.theme),
+            ("Background", self.background as u32),
+            ("BackgroundVersion", self.background_version),
+            ("BackgroundFade", self.background_fade),
+        ]
+    }
+
+    /// Builds settings from a lookup of named values; missing ones keep their defaults.
+    pub fn from_values(get: impl Fn(&str) -> Option<u32>) -> Settings {
+        let d = Settings::default();
+        let flag = |name: &str, default: bool| get(name).map(|v| v != 0).unwrap_or(default);
+        Settings {
+            first_form: match get("FirstForm") {
+                Some(1) => FirstForm::Kanji,
+                Some(2) => FirstForm::Romaji,
+                _ => FirstForm::Kana,
+            },
+            all_forms: flag("AllForms", d.all_forms),
+            context: flag("Context", d.context),
+            suggestions: flag("Suggestions", d.suggestions),
+            learn: flag("Learn", d.learn),
+            sentences: flag("Sentences", d.sentences),
+            paused: flag("Paused", d.paused),
+            history_version: get("HistoryVersion").unwrap_or(0),
+            theme: get("Theme").unwrap_or(d.theme),
+            background: flag("Background", d.background),
+            background_version: get("BackgroundVersion").unwrap_or(0),
+            background_fade: get("BackgroundFade").unwrap_or(d.background_fade).min(90),
+        }
+    }
+}
+
+/// Linux: settings in a small text file of `Name=value` lines.
+#[cfg(not(windows))]
+mod file {
+    use super::{settings_path, Settings};
+    use std::collections::HashMap;
+
+    fn parse(text: &str) -> HashMap<String, u32> {
+        text.lines()
+            .filter_map(|l| {
+                let (k, v) = l.split_once('=')?;
+                Some((k.trim().to_string(), v.trim().parse().ok()?))
+            })
+            .collect()
+    }
+
+    pub fn load() -> Settings {
+        let text = settings_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default();
+        let values = parse(&text);
+        Settings::from_values(|name| values.get(name).copied())
+    }
+
+    pub fn save(s: &Settings) -> std::io::Result<()> {
+        let path = settings_path().ok_or(std::io::ErrorKind::NotFound)?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let mut text = String::from("# Tipe settings. Change them from the Tipe menu.\n");
+        for (name, v) in s.to_values() {
+            text.push_str(&format!("{name}={v}\n"));
+        }
+        // Write a new file and swap it in, so a reader never sees half a file.
+        let tmp = path.with_extension("conf.new");
+        std::fs::write(&tmp, text)?;
+        std::fs::rename(tmp, path)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn values_round_trip() {
+            let mut s = Settings::default();
+            s.paused = true;
+            s.first_form = super::super::FirstForm::Romaji;
+            s.background_fade = 30;
+            let text: String = s
+                .to_values()
+                .iter()
+                .map(|(k, v)| format!("{k}={v}\n"))
+                .collect();
+            let values = parse(&text);
+            assert_eq!(Settings::from_values(|n| values.get(n).copied()), s);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub use file::{load, save};
+
+/// Linux: settings read at most once a second, for code that asks on every key press.
+#[cfg(not(windows))]
+pub struct Cached {
+    settings: std::cell::Cell<Settings>,
+    read_at: std::cell::Cell<std::time::Instant>,
+}
+
+#[cfg(not(windows))]
+impl Default for Cached {
+    fn default() -> Self {
+        Cached {
+            settings: std::cell::Cell::new(load()),
+            read_at: std::cell::Cell::new(std::time::Instant::now()),
+        }
+    }
+}
+
+#[cfg(not(windows))]
+impl Cached {
+    pub fn get(&self) -> Settings {
+        if self.read_at.get().elapsed().as_millis() > 1000 {
+            self.settings.set(load());
+            self.read_at.set(std::time::Instant::now());
+        }
+        self.settings.get()
+    }
+
+    /// Forgets the cached copy, after this process changed the settings itself.
+    pub fn refresh(&self) {
+        self.settings.set(load());
+        self.read_at.set(std::time::Instant::now());
+    }
+}
 
 /// Settings read at most once a second, for code that asks on every key press.
 #[cfg(windows)]

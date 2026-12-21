@@ -1,8 +1,8 @@
 # Tipe Keyboard
 
-Tipe is a Windows input method for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese for the word you just typed. Click a line in the bubble to swap the English word for that Japanese.
+Tipe is an input method for Windows and Linux for learning Japanese. You type English as usual, and a small bubble beside the cursor shows the Japanese for the word you just typed. Click a line in the bubble to swap the English word for that Japanese.
 
-Status: test builds for Windows 11. See [CHANGELOG.md](CHANGELOG.md) for what changed in each step.
+Status: test builds for Windows 11 and Linux (IBus, tested on Zorin OS). See [CHANGELOG.md](CHANGELOG.md) for what changed in each step.
 
 ## Try it on Windows 11
 
@@ -14,6 +14,16 @@ Status: test builds for Windows 11. See [CHANGELOG.md](CHANGELOG.md) for what ch
 To remove it, run `Uninstall.cmd` from the same folder (or from `C:\Program Files\Tipe`).
 
 Tipe stays off in password and PIN boxes, and everything runs offline on your PC.
+
+## Try it on Linux (Zorin OS, Ubuntu and other IBus desktops)
+
+1. Download `Tipe-linux.tar.gz` from the [latest release](https://github.com/SkengBredda/tipe-keyboard/releases/latest) and unpack it: `tar -xzf Tipe-linux.tar.gz`.
+2. Run `Tipe-linux/install.sh` in a terminal. It asks for your password once, to copy Tipe into `/usr/lib/tipe` and tell IBus about it, and adds Tipe to your input sources.
+3. Switch to Tipe with **Super + Space** (the top bar shows あ) and type English. The Japanese appears in a small list near the cursor; click a line to put it in.
+
+Tipe's options (pause, which form shows first, suggestions, the sentence translator) are in the keyboard menu in the top bar. To remove Tipe, run `/usr/lib/tipe/uninstall.sh`.
+
+On Linux the list uses your desktop's own colours, so Tipe's themes and pictures are Windows only for now.
 
 ## What works now
 
@@ -31,12 +41,12 @@ Tipe stays off in password and PIN boxes, and everything runs offline on your PC
 
 - Updates: when you're online, the tray app checks once a day for a newer build and offers it in settings (Install update). Everything else works offline
 
-Planned next: Linux (Zorin OS).
 
 ## Layout
 
 - `core/`: shared Rust library: word lookup, kana to romaji, finding the word before the cursor
 - `windows/`: the Windows input method, a Text Services Framework (TSF) text service
+- `linux/`: the Linux input method, an IBus engine (`ibus-engine-tipe`); settings in `~/.config/tipe/settings.conf`
 - `settings/`: settings shared by the input method and the tray app (stored in `HKEY_CURRENT_USER\Software\Tipe`)
 - `tray/`: the tray icon and settings window; also serves sentence translations to the input method
 - `translate/`: the offline sentence translator (a Marian model run with candle)
@@ -51,9 +61,11 @@ Planned next: Linux (Zorin OS).
 cargo test -p tipe-core
 cargo build --release -p tipe-windows --target x86_64-pc-windows-msvc
 cargo build --release -p tipe-tray --target x86_64-pc-windows-msvc
+cargo build --release -p tipe-ibus          # Linux
+linux/tests/run_smoke.sh target/release/ibus-engine-tipe
 ```
 
-Every push to `main` builds the Windows DLLs on GitHub Actions; tags starting with `v` publish a release.
+Every push to `main` builds Windows and Linux on GitHub Actions and publishes a `build-N` release.
 
 Full plan: https://claude.ai/artifact/PGFp7DhQwyfQjq5PyshUoV
 

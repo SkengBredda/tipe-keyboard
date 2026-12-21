@@ -16,7 +16,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  linux:
+    # Built on an older Ubuntu so it runs on Zorin 17 and 18 (Ubuntu 22.04 and 24.04).
+    runs-on: ubuntu-22.04
+    env:
+      TIPE_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install IBus (for the smoke test)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ibus gir1.2-ibus-1.0 python3-gi dbus
+
+      - name: Test
+        run: cargo test -p tipe-core -p tipe-settings -p tipe-ibus
+
+      - name: Build the IBus engine
+        run: cargo build --release -p tipe-ibus
+
+      - name: IBus smoke test
+        run: PYTHON=/usr/bin/python3 linux/tests/run_smoke.sh target/release/ibus-engine-tipe
+
+      - name: Package
+        run: |
+          out=dist/Tipe-linux
+          mkdir -p $out
+          cp target/release/ibus-engine-tipe installer/linux/* LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md $out/
+          chmod +x $out/*.sh $out/ibus-engine-tipe
+          tar -C dist -czf dist/Tipe-linux.tar.gz Tipe-linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tipe-linux
+          path: dist/Tipe-linux.tar.gz
+
   windows:
+    needs: linux
     runs-on: windows-latest
     env:
       # The tray app compares this with the newest release to offer updates.
@@ -99,6 +133,11 @@ jobs:
           name: Tipe-windows
           path: dist/Tipe-windows
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tipe-linux
+          path: dist
+
       - name: Publish build for updates
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -106,13 +145,18 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Tipe build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          files: dist/Tipe-windows.zip
+          files: |
+            dist/Tipe-windows.zip
+            dist/Tipe-linux.tar.gz
           make_latest: true
-          body: Automatic build of ${{ github.sha }}. What changed is in [CHANGELOG.md](https://github.com/SkengBredda/tipe-keyboard/blob/main/CHANGELOG.md). Install with Install.cmd, or from Tipe's tray settings.
+          body: >-
+            Automatic build of ${{ github.sha }}. What changed is in [CHANGELOG.md](https://github.com/SkengBredda/tipe-keyboard/blob/main/CHANGELOG.md). Windows: install with Install.cmd, or from Tipe's tray settings. Linux: unpack Tipe-linux.tar.gz and run ./install.sh.
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/Tipe-windows.zip
+          files: |
+            dist/Tipe-windows.zip
+            dist/Tipe-linux.tar.gz
           generate_release_notes: true

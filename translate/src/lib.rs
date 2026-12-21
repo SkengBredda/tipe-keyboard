@@ -200,7 +200,18 @@ impl Translator {
     }
 }
 
+/// Where Tipe keeps the model on Linux: `~/.local/share/tipe/fugumt-en-ja`.
+#[cfg(not(windows))]
+pub fn model_dir() -> Option<PathBuf> {
+    let base = match std::env::var_os("XDG_DATA_HOME") {
+        Some(v) if !v.is_empty() => PathBuf::from(v),
+        _ => PathBuf::from(std::env::var_os("HOME")?).join(".local/share"),
+    };
+    Some(base.join("tipe").join("fugumt-en-ja"))
+}
+
 /// Where Tipe keeps the model: `%LOCALAPPDATA%\Tipe\fugumt-en-ja`.
+#[cfg(windows)]
 pub fn model_dir() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("APPDATA"))?;
     Some(PathBuf::from(base).join("Tipe").join("fugumt-en-ja"))

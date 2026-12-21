@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.freedesktop.IBus.Tipe</name>
+  <description>Tipe Japanese helper</description>
+  <exec>@EXEC@</exec>
+  <version>0.1.0</version>
+  <author>Tipe</author>
+  <license>MIT</license>
+  <homepage>https://github.com/SkengBredda/tipe-keyboard</homepage>
+  <textdomain>tipe</textdomain>
+  <engines>
+    <engine>
+      <name>tipe</name>
+      <language>en</language>
+      <license>MIT</license>
+      <author>Tipe</author>
+      <layout>default</layout>
+      <longname>Tipe Japanese helper</longname>
+      <description>Shows Japanese for the English you type</description>
+      <rank>0</rank>
+      <symbol>あ</symbol>
+    </engine>
+  </engines>
+</component>
