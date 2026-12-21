@@ -57,14 +57,26 @@ pub enum Kind {
     Suggestion,
 }
 
+/// What a click on a line puts the Japanese in place of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Replace {
+    /// Nothing: insert at the cursor.
+    Nothing,
+    /// The English word (or two-word phrase) before the cursor.
+    Word,
+    /// This many UTF-16 units just before the cursor: the typed sentence.
+    Back(usize),
+    /// The selected text.
+    Selection,
+}
+
 /// One clickable line.
 #[derive(Clone)]
 pub struct Line {
     pub label: String,
     pub insert: String,
     pub kind: Kind,
-    /// Replace the English word before the cursor (true) or insert at the cursor (false).
-    pub replace: bool,
+    pub replace: Replace,
 }
 
 impl Line {
@@ -102,6 +114,8 @@ pub struct Bubble {
     anchor: Cell<Option<RECT>>,
     /// The sentence translation the bubble is waiting for (0: none).
     waiting: Cell<u64>,
+    /// What a click on the translation replaces.
+    translation_replace: Cell<Replace>,
 }
 
 /// Translations that came back from the tray app, by request id.
@@ -133,7 +147,7 @@ fn ask_translator(english: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-type PickFn = Box<dyn Fn(String, bool)>;
+type PickFn = Box<dyn Fn(String, Replace)>;
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
@@ -246,6 +260,7 @@ impl Bubble {
                 }),
                 anchor: Cell::new(None),
                 waiting: Cell::new(0),
+                translation_replace: Cell::new(Replace::Nothing),
             });
             // The window keeps its own reference, released in WM_NCDESTROY.
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::into_raw(bubble.clone()) as _);
@@ -269,9 +284,10 @@ impl Bubble {
 
     /// Asks for a grammatical translation of `english` in the background; when it comes
     /// back and the bubble still shows that sentence, it is added as the first line.
-    pub fn translate_sentence(&self, english: String) {
+    pub fn translate_sentence(&self, english: String, replace: Replace) {
         let id = NEXT_REQUEST.fetch_add(1, Ordering::SeqCst);
         self.waiting.set(id);
+        self.translation_replace.set(replace);
         let hwnd = self.hwnd.get().0 as isize;
         std::thread::spawn(move || {
             if let Some(text) = ask_translator(&english) {
@@ -321,7 +337,7 @@ impl Bubble {
                 kind: Kind::Form {
                     big: lines.is_empty(),
                 },
-                replace: false,
+                replace: self.translation_replace.get(),
             });
         }
         if lines.is_empty() {

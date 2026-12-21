@@ -55,6 +55,16 @@ fn ibus_address() -> Option<String> {
 
 #[cfg(target_os = "linux")]
 fn main() {
+    if std::env::args().any(|a| a == "--help" || a == "-h") {
+        println!(
+            "ibus-engine-tipe: Tipe's IBus engine. IBus starts it for you when you pick Tipe\n\
+             as your input source (Super + Space); there is no need to run it yourself.\n\n\
+             Options:\n  --ibus      started by IBus (set in /usr/share/ibus/component/tipe.xml)\n\
+             \x20 --version   print the version\n  --help      print this help\n\n\
+             Settings: ~/.config/tipe/settings.conf. Log: ~/.cache/tipe/engine.log."
+        );
+        return;
+    }
     if std::env::args().any(|a| a == "--version") {
         println!("Tipe {}", env!("CARGO_PKG_VERSION"));
         return;

@@ -43,6 +43,8 @@ pub struct State {
     pending: Option<(String, String)>,
     /// The sentence translation the popup is waiting for.
     waiting: u64,
+    /// The selected text the popup shows, if it shows one.
+    selection: Option<String>,
 }
 
 pub struct Shared {
@@ -246,6 +248,7 @@ impl Engine {
             st.text.clear();
             st.surrounding = None;
             st.pending = None;
+            st.selection = None;
         }
         self.shared.hide().await;
     }
@@ -265,6 +268,7 @@ impl Engine {
             let base = st.surrounding.take().unwrap_or_else(|| st.text.clone());
             let next = apply_key(&base, keyval, state & !(SHIFT | LOCK));
             st.text = next.clone().unwrap_or_default();
+            st.selection = None;
             if settings.paused
                 || next.is_none()
                 || st.purpose == PURPOSE_PASSWORD
@@ -336,8 +340,14 @@ impl Engine {
             .emit("CommitText", &(ibus::text(&line.insert),))
             .await;
         if let Ok(mut st) = self.shared.state.lock() {
-            let keep = st.text.chars().count().saturating_sub(line.replace);
-            let mut t: String = st.text.chars().take(keep).collect();
+            // Over a selection, Tipe can't tell what came before it: start again.
+            let before = if st.selection.take().is_some() {
+                String::new()
+            } else {
+                st.text.clone()
+            };
+            let keep = before.chars().count().saturating_sub(line.replace);
+            let mut t: String = before.chars().take(keep).collect();
             t.push_str(&line.insert);
             keep_tail(&mut t);
             st.text = t;
@@ -392,15 +402,47 @@ impl Engine {
         let Some(t) = ibus::text_of(&text) else {
             return;
         };
-        if let Ok(mut st) = self.shared.state.lock() {
+        let settings = self.shared.settings();
+        // Some(None): hide the popup; Some(Some(c)): show c; None: leave it as it is.
+        let change: Option<Option<Content>> = {
+            let Ok(mut st) = self.shared.state.lock() else {
+                return;
+            };
             if cursor_pos == anchor_pos {
                 let mut before: String = t.chars().take(cursor_pos as usize).collect();
                 keep_tail(&mut before);
                 st.surrounding = Some(before);
+                // The selection is gone: so is its translation.
+                st.selection.take().map(|_| None)
             } else {
                 // Text is selected: typing replaces it, so start again.
                 st.surrounding = Some(String::new());
+                let (a, b) = (cursor_pos.min(anchor_pos), cursor_pos.max(anchor_pos));
+                let selected: String = t.chars().skip(a as usize).take((b - a) as usize).collect();
+                if st.selection.as_deref() == Some(selected.as_str())
+                    || settings.paused
+                    || st.purpose == PURPOSE_PASSWORD
+                    || st.purpose == PURPOSE_PIN
+                {
+                    None
+                } else {
+                    let c = content::for_selection(&selected, &settings);
+                    st.selection = Some(selected);
+                    st.waiting = 0;
+                    if let Some(sentence) = c.as_ref().and_then(|c| c.sentence.clone()) {
+                        let id = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
+                        st.waiting = id;
+                        translator::request(self.shared.clone(), id, sentence);
+                    }
+                    st.content = c.clone();
+                    Some(c)
+                }
             }
+        };
+        match change {
+            Some(Some(c)) => self.shared.show(Some(&c)).await,
+            Some(None) => self.shared.hide().await,
+            None => {}
         }
     }
 

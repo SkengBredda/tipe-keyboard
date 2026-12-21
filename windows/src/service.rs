@@ -24,7 +24,7 @@ use windows::Win32::UI::TextServices::{
 use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO};
 use windows_core::IUnknownImpl;
 
-use crate::bubble::{Bubble, Kind, Line};
+use crate::bubble::{Bubble, Kind, Line, Replace};
 use crate::com::OBJECTS;
 
 /// How many characters before the cursor Tipe reads to find the current word and its sentence.
@@ -95,6 +95,8 @@ struct State {
     bubble: Option<Rc<Bubble>>,
     /// The word being typed and the word before it, learned once the word is finished.
     pending: Option<(String, String)>,
+    /// The selected text the bubble shows, if it shows one.
+    selection: Option<String>,
 }
 
 #[implement(ITfTextInputProcessor, ITfThreadMgrEventSink, ITfTextEditSink)]
@@ -170,7 +172,7 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
         let bubble = Bubble::new();
         if let Some(b) = &bubble {
             let me = me.clone();
-            b.set_on_pick(Box::new(move |text: String, replace: bool| {
+            b.set_on_pick(Box::new(move |text: String, replace: Replace| {
                 me.insert(&text, replace);
             }));
         }
@@ -254,6 +256,18 @@ impl ITfTextEditSink_Impl for TextService_Impl {
             return Ok(());
         }
         let Some(ctx) = ctx else { return Ok(()) };
+        // Selected text: its translation, straight away.
+        if let Some((selected, rect)) = read_selection(ctx, ec) {
+            let same = self.state.borrow().selection.as_deref() == Some(selected.as_str());
+            if !same {
+                self.state.borrow_mut().selection = Some(selected.clone());
+                self.show_sentence(ctx, &selected, rect, &settings, Replace::Selection);
+            }
+            return Ok(());
+        }
+        if self.state.borrow_mut().selection.take().is_some() {
+            self.hide();
+        }
         match read_word(ctx, ec) {
             Some(found) => {
                 self.learn(&found, &settings);
@@ -276,7 +290,11 @@ impl ITfTextEditSink_Impl for TextService_Impl {
                     }
                 }
                 match ended.filter(|_| settings.sentences) {
-                    Some((sentence, rect)) => self.show_sentence(ctx, &sentence, rect, &settings),
+                    Some((sentence, rect)) => {
+                        // A click swaps the typed sentence for the Japanese.
+                        let n = sentence.encode_utf16().count();
+                        self.show_sentence(ctx, &sentence, rect, &settings, Replace::Back(n))
+                    }
                     None => self.hide(),
                 }
             }
@@ -362,7 +380,7 @@ impl TextService {
                     label: label(form).to_string(),
                     insert: text,
                     kind: Kind::Form { big: i == 0 },
-                    replace: true,
+                    replace: Replace::Word,
                 });
             }
             let others: Vec<String> = entries
@@ -401,7 +419,11 @@ impl TextService {
                         label: w.clone(),
                         insert: e.text(first_form),
                         kind: Kind::Suggestion,
-                        replace: found.typing,
+                        replace: if found.typing {
+                            Replace::Word
+                        } else {
+                            Replace::Nothing
+                        },
                     });
                 }
             }
@@ -430,6 +452,7 @@ impl TextService {
         sentence: &str,
         rect: Option<RECT>,
         settings: &Settings,
+        replace: Replace,
     ) {
         let pieces = sentence::gloss(dictionary(), sentence, settings.context);
         if pieces.is_empty() {
@@ -445,14 +468,19 @@ impl TextService {
                 label: label(*form).to_string(),
                 insert: words.join(sep),
                 kind: Kind::Form { big: i == 0 },
-                replace: false,
+                replace,
             });
         }
         let pairs: Vec<String> = pieces
             .iter()
             .map(|p| format!("{} = {}", p.english, p.entry.text(forms[0])))
             .collect();
-        let header = "Sentence, word by word".to_string();
+        let header = if replace == Replace::Selection {
+            "Selected text, word by word"
+        } else {
+            "Sentence, word by word"
+        }
+        .to_string();
         let footer = pairs.join(";  ");
         let bubble = self.state.borrow().bubble.clone();
         let Some(bubble) = bubble else { return };
@@ -464,10 +492,10 @@ impl TextService {
         );
         bubble.show(header, lines, footer, rect);
         // The tray app's offline translator adds the grammatical sentence when ready.
-        bubble.translate_sentence(sentence.to_string());
+        bubble.translate_sentence(sentence.to_string(), replace);
     }
 
-    fn insert(&self, text: &str, replace: bool) {
+    fn insert(&self, text: &str, replace: Replace) {
         let (ctx, client_id) = {
             let st = self.state.borrow();
             match &st.edit_sink {
@@ -690,32 +718,80 @@ fn caret_rect_fallback(_ctx: &ITfContext) -> Option<RECT> {
 
 /// Edit session body: put `text` in place of the English word before the cursor, or at
 /// the cursor when `replace` is false.
-fn replace_word(ctx: &ITfContext, ec: u32, text: &[u16], replace: bool) -> Result<()> {
+fn replace_word(ctx: &ITfContext, ec: u32, text: &[u16], replace: Replace) -> Result<()> {
     let fail = || windows::core::Error::from(windows::Win32::Foundation::E_FAIL);
+    if replace == Replace::Selection {
+        let target = selection_range(ctx, ec).ok_or_else(fail)?;
+        unsafe { target.SetText(ec, 0, text)? };
+        return put_cursor_after(ctx, ec, &target);
+    }
     let caret = caret_range(ctx, ec).ok_or_else(fail)?;
-    let (target, at_end) = if replace {
-        let before = before_caret(&caret, ec).ok_or_else(fail)?;
-        let typed = range_text(&before, ec).ok_or_else(fail)?;
-        let dict = dictionary();
-        let found = WordTracker::find(&typed, |p| dict.contains(p)).ok_or_else(fail)?;
-        let target = phrase_range(&caret, ec, found.start_back, found.len).ok_or_else(fail)?;
-        (target, found.start_back == found.len)
-    } else {
-        (caret, true)
+    let (target, at_end) = match replace {
+        Replace::Word => {
+            let before = before_caret(&caret, ec).ok_or_else(fail)?;
+            let typed = range_text(&before, ec).ok_or_else(fail)?;
+            let dict = dictionary();
+            let found = WordTracker::find(&typed, |p| dict.contains(p)).ok_or_else(fail)?;
+            let target = phrase_range(&caret, ec, found.start_back, found.len).ok_or_else(fail)?;
+            (target, found.start_back == found.len)
+        }
+        Replace::Back(n) => (phrase_range(&caret, ec, n, n).ok_or_else(fail)?, true),
+        _ => (caret, true),
     };
     unsafe { target.SetText(ec, 0, text)? };
     if at_end {
         // The word ended at the cursor: put the cursor after the Japanese.
-        unsafe {
-            target.Collapse(ec, TF_ANCHOR_END)?;
-            let sel = TF_SELECTION {
-                range: std::mem::ManuallyDrop::new(Some(target.clone())),
-                style: Default::default(),
-            };
-            let r = ctx.SetSelection(ec, std::slice::from_ref(&sel));
-            drop(std::mem::ManuallyDrop::into_inner(sel.range));
-            r?;
-        }
+        put_cursor_after(ctx, ec, &target)?;
     }
     Ok(())
+}
+
+fn put_cursor_after(ctx: &ITfContext, ec: u32, target: &ITfRange) -> Result<()> {
+    unsafe {
+        target.Collapse(ec, TF_ANCHOR_END)?;
+        let sel = TF_SELECTION {
+            range: std::mem::ManuallyDrop::new(Some(target.clone())),
+            style: Default::default(),
+        };
+        let r = ctx.SetSelection(ec, std::slice::from_ref(&sel));
+        drop(std::mem::ManuallyDrop::into_inner(sel.range));
+        r
+    }
+}
+
+/// The selected text's range, when something is selected.
+fn selection_range(ctx: &ITfContext, ec: u32) -> Option<ITfRange> {
+    let mut sel = [TF_SELECTION::default()];
+    let mut fetched = 0u32;
+    unsafe {
+        ctx.GetSelection(ec, TF_DEFAULT_SELECTION, &mut sel, &mut fetched)
+            .ok()?
+    };
+    if fetched == 0 {
+        return None;
+    }
+    let range = unsafe { std::mem::ManuallyDrop::take(&mut sel[0].range) }?;
+    if unsafe { range.IsEmpty(ec).ok()? }.as_bool() {
+        return None;
+    }
+    Some(range)
+}
+
+/// The selected text and where it is on screen, when it is short English text.
+fn read_selection(ctx: &ITfContext, ec: u32) -> Option<(String, Option<RECT>)> {
+    let range = selection_range(ctx, ec)?;
+    if is_password(ctx, ec, &range) {
+        return None;
+    }
+    // range_text reads at most LOOK_BACK characters: longer selections are skipped.
+    let text = range_text(&range, ec)?;
+    let trimmed = text.trim();
+    if text.encode_utf16().count() >= LOOK_BACK as usize
+        || trimmed.chars().count() > 300
+        || !trimmed.chars().any(|c| c.is_ascii_alphabetic())
+    {
+        return None;
+    }
+    let rect = screen_rect(ctx, ec, &range);
+    Some((trimmed.to_string(), rect))
 }

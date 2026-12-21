@@ -69,6 +69,32 @@ type_text(". I eat cake.")
 t = last_table()
 assert t and t[1] and "ケーキ" in t[2][0], t
 
+# A click on a sentence line swaps the whole English sentence for the Japanese.
+events.clear()
+engine("CandidateClicked", "(uuu)", (0, 1, 0))
+pump(0.5)
+backspaces = [e for e in events if e[0] == "forward" and not e[2] & (1 << 30)]
+assert len(backspaces) == len("I eat cake."), (len(backspaces), events)
+assert any(e[0] == "commit" and "ケーキ" in e[1] for e in events), events
+
+# Selected text is glossed straight away; a click replaces the selection.
+ctx.set_capabilities(IBus.Capabilite.AUXILIARY_TEXT | IBus.Capabilite.LOOKUP_TABLE
+                     | IBus.Capabilite.FOCUS | IBus.Capabilite.PROPERTY
+                     | IBus.Capabilite.SURROUNDING_TEXT)
+pump(0.2)
+events.clear()
+ctx.set_surrounding_text(IBus.Text.new_from_string("hello I like cats today"), 17, 6)
+pump(0.5)
+t = last_table()
+assert t and t[1] and "ねこ" in t[2][0], (t, events)
+events.clear()
+engine("CandidateClicked", "(uuu)", (0, 1, 0))
+pump(0.5)
+assert not any(e[0] in ("forward", "delete") for e in events), events
+assert any(e[0] == "commit" and "ねこ" in e[1] for e in events), events
+ctx.set_surrounding_text(IBus.Text.new_from_string("hello すき today"), 8, 8)
+pump(0.3)
+
 engine("PropertyActivate", "(su)", ("pause", 1))
 pump(0.3)
 events.clear()

@@ -23,8 +23,13 @@ pub struct Content {
     pub header: String,
     pub lines: Vec<Line>,
     pub footer: String,
-    /// A sentence just ended: the translator may add a grammatical translation.
+    /// A sentence just ended (or text was selected): the translator may add a
+    /// grammatical translation.
     pub sentence: Option<String>,
+    /// How many characters before the cursor a click on a sentence line replaces: the
+    /// typed sentence, so the English goes away. 0 for selected text, which the app
+    /// replaces by itself.
+    pub sentence_replace: usize,
 }
 
 pub fn dictionary() -> &'static Dictionary {
@@ -232,7 +237,21 @@ pub fn for_sentence(text: &str, settings: &Settings) -> Option<Content> {
         return None;
     }
     let sentence = sentence::ended_sentence(text)?.to_string();
-    let pieces = sentence::gloss(dictionary(), &sentence, settings.context);
+    let replace = sentence.chars().count();
+    glossed(&sentence, settings, "Sentence, word by word", replace)
+}
+
+/// Word-by-word Japanese for selected text, before its translation arrives.
+pub fn for_selection(text: &str, settings: &Settings) -> Option<Content> {
+    let text = text.trim();
+    if text.chars().count() > 300 || !text.chars().any(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    glossed(text, settings, "Selected text, word by word", 0)
+}
+
+fn glossed(sentence: &str, settings: &Settings, header: &str, replace: usize) -> Option<Content> {
+    let pieces = sentence::gloss(dictionary(), sentence, settings.context);
     if pieces.is_empty() {
         return None;
     }
@@ -245,7 +264,7 @@ pub fn for_sentence(text: &str, settings: &Settings) -> Option<Content> {
             Line {
                 label: label(*form).into(),
                 insert: words.join(sep),
-                replace: 0,
+                replace,
             }
         })
         .collect();
@@ -254,10 +273,11 @@ pub fn for_sentence(text: &str, settings: &Settings) -> Option<Content> {
         .map(|p| format!("{} = {}", p.english, p.entry.text(forms[0])))
         .collect();
     Some(Content {
-        header: "Sentence, word by word".into(),
+        header: header.into(),
         lines,
         footer: pairs.join(";  "),
-        sentence: Some(sentence),
+        sentence: Some(sentence.to_string()),
+        sentence_replace: replace,
     })
 }
 
@@ -276,7 +296,7 @@ pub fn for_translation(reply: &str, before: &Content) -> Option<Content> {
         lines.push(Line {
             label: label.into(),
             insert: part.into(),
-            replace: 0,
+            replace: before.sentence_replace,
         });
     }
     if lines.is_empty() {
@@ -289,6 +309,7 @@ pub fn for_translation(reply: &str, before: &Content) -> Option<Content> {
             .filter(|f| f.contains(";  "))
             .unwrap_or_default(),
         sentence: None,
+        sentence_replace: before.sentence_replace,
     })
 }
 
@@ -367,6 +388,18 @@ mod tests {
         let c = update("I eat cake.", &quiet(), &mut pending);
         assert_eq!(c.sentence.as_deref(), Some("I eat cake."));
         assert!(c.lines[0].insert.contains("ケーキ"), "{:?}", c.lines);
+        // A click swaps the whole English sentence for the Japanese.
+        assert_eq!(c.lines[0].replace, "I eat cake.".len());
+        let t = for_translation("ケーキを食べる。", &c).unwrap();
+        assert_eq!(t.lines[0].replace, "I eat cake.".len());
+    }
+
+    #[test]
+    fn selected_text_is_glossed_for_translation() {
+        let c = for_selection(" I like cats ", &quiet()).unwrap();
+        assert_eq!(c.sentence.as_deref(), Some("I like cats"));
+        assert_eq!(c.lines[0].replace, 0);
+        assert!(for_selection("ねこ", &quiet()).is_none());
     }
 
     #[test]
